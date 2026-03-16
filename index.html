@@ -1,0 +1,3196 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Outils de planification de retraite</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📈</text></svg>">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* ===================== CSS VARIABLES ===================== */
+  :root {
+    --bg: #f0f4f8;
+    --surface: #ffffff;
+    --surface2: #e8eef5;
+    --border: #d1dce8;
+    --accent: #2563eb;
+    --accent2: #0891b2;
+    --gold: #d97706;
+    --green: #059669;
+    --red: #dc2626;
+    --orange: #ea580c;
+    --text: #0f172a;
+    --muted: #64748b;
+    --subtle: #94a3b8;
+    --shadow: 0 1px 4px rgba(15,23,42,0.08);
+    --pension: #d97706;
+    --rrq: #2563eb;
+    --psv: #dc2626;
+    --total: #7c3aed;
+    --header-h: 56px;
+    --nav-w: 220px;
+  }
+
+  :root.dark {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --surface2: #1a2335;
+    --border: #1e2d45;
+    --accent: #3b82f6;
+    --accent2: #06b6d4;
+    --gold: #f59e0b;
+    --green: #10b981;
+    --red: #ef4444;
+    --orange: #f97316;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --subtle: #64748b;
+    --shadow: 0 1px 4px rgba(0,0,0,0.3);
+    --pension: #f59e0b;
+    --rrq: #3b82f6;
+    --psv: #ef4444;
+    --total: #a78bfa;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    transition: background 0.3s, color 0.3s;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Instrument Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(37,99,235,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(37,99,235,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  :root.dark body::before {
+    background-image:
+      linear-gradient(rgba(59,130,246,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59,130,246,0.03) 1px, transparent 1px);
+  }
+
+  /* ===================== HEADER ===================== */
+  header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    height: var(--header-h);
+    background: #1a3a6b;
+    border-bottom: none;
+    padding: 0 24px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.2);
+    transition: background 0.3s;
+  }
+
+  :root.dark header { background: #0f2040; }
+
+  header .eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: rgba(255,255,255,0.7);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  header h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(1rem, 2vw, 1.3rem);
+    font-weight: 400;
+    color: #ffffff;
+    white-space: nowrap;
+  }
+
+  header h1 em {
+    font-style: italic;
+    color: #93c5fd;
+  }
+
+  .header-divider {
+    width: 1px;
+    height: 28px;
+    background: rgba(255,255,255,0.2);
+    flex-shrink: 0;
+  }
+
+  header p {
+    color: rgba(255,255,255,0.55);
+    font-size: 12px;
+    font-style: italic;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 380px;
+  }
+
+  .header-disclaimer {
+    color: rgba(255,255,255,0.55);
+    font-size: 11px;
+    font-style: italic;
+    white-space: nowrap;
+  }
+
+  .header-spacer { flex: 1; }
+
+  .header-icon-wrap {
+    font-size: 22px;
+    text-align: center;
+    flex-shrink: 0;
+    width: calc(var(--nav-collapsed-w) - 24px);
+  }
+
+  /* ===================== THEME TOGGLE ===================== */
+  .theme-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 999px;
+    padding: 7px 14px 7px 10px;
+    cursor: pointer;
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    color: rgba(255,255,255,0.8);
+    transition: background 0.25s, border-color 0.25s, color 0.25s, box-shadow 0.2s;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    user-select: none;
+  }
+
+  .theme-toggle:hover {
+    background: rgba(255,255,255,0.2);
+    color: #ffffff;
+  }
+
+  .toggle-track {
+    width: 34px; height: 20px;
+    background: var(--border);
+    border-radius: 999px;
+    position: relative;
+    transition: background 0.25s;
+    flex-shrink: 0;
+  }
+
+  :root.dark .toggle-track { background: var(--accent); }
+
+  .toggle-thumb {
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 14px; height: 14px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.25s cubic-bezier(.4,0,.2,1);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+  }
+
+  :root.dark .toggle-thumb { transform: translateX(14px); }
+
+  .toggle-icon { font-size: 15px; line-height: 1; }
+
+  /* ===================== APP SHELL ===================== */
+  .app-shell {
+    display: flex;
+    padding-top: var(--header-h);
+    min-height: 100vh;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ===================== LEFT NAV ===================== */
+  :root {
+    --nav-bg: #1a3a6b;
+    --nav-bg-dark: #0f2040;
+    --nav-hover: rgba(255,255,255,0.08);
+    --nav-active-bg: rgba(255,255,255,0.15);
+    --nav-text: rgba(255,255,255,0.65);
+    --nav-text-active: #ffffff;
+    --nav-border-color: rgba(255,255,255,0.1);
+    --nav-collapsed-w: 56px;
+  }
+
+  .left-nav {
+    position: fixed;
+    top: var(--header-h);
+    left: 0;
+    bottom: 0;
+    width: var(--nav-w);
+    background: var(--nav-bg);
+    border-right: none;
+    display: flex;
+    flex-direction: column;
+    z-index: 50;
+    transition: width 0.28s cubic-bezier(.4,0,.2,1), background 0.3s;
+    overflow: hidden;
+    box-shadow: 2px 0 12px rgba(0,0,0,0.15);
+  }
+
+  :root.dark .left-nav { background: var(--nav-bg-dark); }
+
+  /* Collapsed state */
+  .left-nav.collapsed { width: var(--nav-collapsed-w); }
+
+  .left-nav.collapsed .nav-section-title,
+  .left-nav.collapsed .nav-divider {
+    opacity: 0; pointer-events: none;
+    height: 0; margin: 0; padding: 0; overflow: hidden;
+  }
+
+  .left-nav.collapsed .nav-label {
+    opacity: 0; width: 0; overflow: hidden; flex-shrink: 0;
+  }
+
+  .left-nav.collapsed .nav-item {
+    padding: 14px 0;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .left-nav.collapsed .nav-item::before { display: none; }
+
+  .left-nav.collapsed .nav-icon {
+    width: var(--nav-collapsed-w);
+    text-align: center;
+    font-size: 20px;
+  }
+
+  .left-nav.collapsed .nav-toggle-btn {
+    justify-content: center;
+    padding: 14px 0;
+    gap: 0;
+  }
+
+  /* Toggle button at top of nav */
+  .nav-toggle-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 18px;
+    background: none;
+    border: none;
+    border-bottom: 1px solid var(--nav-border-color);
+    cursor: pointer;
+    color: var(--nav-text-active);
+    width: 100%;
+    transition: background 0.2s, padding 0.28s;
+  }
+
+  .nav-toggle-btn:hover { background: var(--nav-hover); }
+
+  .nav-toggle-icon {
+    font-size: 16px;
+    flex-shrink: 0;
+    width: 22px;
+    text-align: center;
+    transition: transform 0.28s cubic-bezier(.4,0,.2,1);
+    line-height: 1;
+  }
+
+  .left-nav.collapsed .nav-toggle-icon { transform: rotate(180deg); }
+
+  .nav-toggle-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition: opacity 0.2s;
+  }
+
+  .left-nav.collapsed .nav-toggle-label { opacity: 0; width: 0; overflow: hidden; }
+
+  .nav-section-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--nav-text);
+    padding: 18px 20px 8px;
+    white-space: nowrap;
+    transition: opacity 0.2s;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 20px;
+    cursor: pointer;
+    border: none;
+    background: none;
+    width: 100%;
+    text-align: left;
+    color: var(--nav-text);
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    transition: color 0.2s, background 0.2s, padding 0.28s, justify-content 0.28s;
+    position: relative;
+    white-space: nowrap;
+  }
+
+  .nav-item:hover {
+    background: var(--nav-hover);
+    color: var(--nav-text-active);
+  }
+
+  .nav-item.active {
+    color: var(--nav-text-active);
+    background: var(--nav-active-bg);
+    font-weight: 600;
+  }
+
+  .nav-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: #60a5fa;
+    border-radius: 0 2px 2px 0;
+  }
+
+  .nav-icon {
+    font-size: 17px;
+    flex-shrink: 0;
+    width: 22px;
+    text-align: center;
+  }
+
+  .nav-label { line-height: 1.2; transition: opacity 0.2s; }
+  .nav-label small {
+    display: block;
+    font-size: 10px;
+    font-weight: 400;
+    color: rgba(255,255,255,0.4);
+    margin-top: 1px;
+  }
+
+  .nav-divider {
+    height: 1px;
+    background: var(--nav-border-color);
+    margin: 8px 16px;
+    transition: opacity 0.2s;
+  }
+
+  /* Save/load bottom bar */
+  .nav-bottom-actions {
+    margin-top: auto;
+    padding: 12px 10px;
+    border-top: 1px solid var(--nav-border-color);
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+  }
+
+  .left-nav.collapsed .nav-bottom-actions {
+    flex-direction: column;
+    padding: 8px 6px;
+    gap: 4px;
+  }
+
+  .nav-bottom-btn {
+    flex: 1;
+    padding: 8px;
+    background: none;
+    border: 1px solid var(--nav-border-color);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 16px;
+    color: rgba(255,255,255,0.6);
+    transition: background 0.2s, color 0.2s, border-color 0.2s;
+    position: relative;
+    line-height: 1;
+  }
+
+  .nav-bottom-btn:hover {
+    background: var(--nav-hover);
+    color: rgba(255,255,255,0.95);
+    border-color: rgba(255,255,255,0.3);
+  }
+
+  .nav-bottom-btn::after { display: none; }
+
+  #nav-tooltip {
+    position: fixed;
+    background: #0f172a;
+    color: #e2e8f0;
+    font-size: 11px;
+    font-family: 'Instrument Sans', sans-serif;
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: 6px;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    z-index: 9999;
+  }
+  #nav-tooltip.visible { opacity: 1; }
+
+  /* Tooltip for collapsed icons */
+  .nav-item[data-tooltip] { position: relative; }
+  .left-nav.collapsed .nav-item[data-tooltip]:hover::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: calc(var(--nav-collapsed-w) + 6px);
+    top: 50%;
+    transform: translateY(-50%);
+    background: #1a3a6b;
+    color: #fff;
+    font-size: 12px;
+    font-family: 'Instrument Sans', sans-serif;
+    padding: 6px 12px;
+    border-radius: 6px;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+    z-index: 200;
+  }
+
+  /* ===================== PAGE CONTENT ===================== */
+  .page-content {
+    margin-left: var(--nav-w);
+    flex: 1;
+    min-width: 0;
+    transition: margin-left 0.28s cubic-bezier(.4,0,.2,1);
+  }
+
+  .page-content.nav-collapsed { margin-left: var(--nav-collapsed-w); }
+
+  .page {
+    display: none;
+    animation: fadeUp 0.3s ease forwards;
+  }
+
+  .page.active { display: block; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ===================== MONTE CARLO PAGE ===================== */
+  .mc-container {
+    width: 100%;
+    padding: 0;
+    display: flex;
+    min-height: calc(100vh - var(--header-h));
+  }
+
+  .mc-layout {
+    display: contents;
+  }
+
+  /* Simulateur sidebar — même style que Planificateur */
+  .sim-sidebar {
+    width: 300px;
+    flex-shrink: 0;
+    border-right: 1px solid var(--border);
+    padding: 32px 24px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    background: var(--surface);
+    transition: background 0.3s, border-color 0.3s;
+  }
+
+  .sim-sidebar .section-title { margin-top: 28px; }
+  .sim-sidebar > .section-title:first-of-type { margin-top: 0; }
+
+  /* Collapsible sections — shared by sim-sidebar and ret-sidebar */
+  .sim-section-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 16px; font-weight: 400; letter-spacing: 0; text-transform: none;
+    color: var(--text); margin-top: 28px; margin-bottom: 10px;
+    display: flex; align-items: center; gap: 8px;
+    cursor: pointer; user-select: none;
+    transition: color 0.15s;
+  }
+  .sim-section-title:hover { color: var(--text); }
+  .sim-section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .sim-section-title .sim-chevron {
+    font-size: 9px; color: var(--subtle);
+    transition: transform 0.22s ease, color 0.15s;
+    flex-shrink: 0; order: -1;
+  }
+  .sim-section-title:hover .sim-chevron { color: var(--muted); }
+  .sim-section-title.collapsed .sim-chevron { transform: rotate(-90deg); }
+  .sim-section-title.collapsed + .sim-section-body { display: none; }
+  .sim-section-title:first-of-type { margin-top: 0; }
+  #opts-historique > .sim-section-title,
+  #opts-fixe > .sim-section-title,
+  #numSimsField > .sim-section-title { margin-top: 0; }
+
+  .sim-sidebar .param-group::before {
+    background: var(--pg-color, var(--muted));
+  }
+
+  .sim-sidebar .ret-sidebar input[type="number"],
+  .sim-sidebar .ret-sidebar select,
+  .sim-sidebar input[type="number"],
+  .sim-sidebar select {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    padding: 8px 12px;
+    width: 100%;
+    outline: none;
+    border-radius: 6px;
+    transition: border-color 0.2s, background 0.25s, color 0.25s;
+    -moz-appearance: textfield;
+    box-shadow: none;
+  }
+
+  .sim-sidebar input[type="number"]::-webkit-outer-spin-button,
+  .sim-sidebar input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+  .sim-sidebar input[type="number"]:focus,
+  .sim-sidebar select:focus {
+    border-color: var(--accent);
+    box-shadow: none;
+  }
+
+  .sim-sidebar .input-with-unit input { padding-right: 40px; }
+
+  .sim-sidebar .mode-toggle-row { margin-bottom: 0; }
+
+  aside.sim-sidebar + main {
+    flex: 1;
+    min-width: 0;
+    padding: 32px 40px;
+    overflow-y: auto;
+  }
+
+  @media (max-width: 1000px) {
+    .mc-container { flex-direction: column; }
+    .sim-sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+    aside.sim-sidebar + main { padding: 24px; }
+  }
+
+  /* Panel */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    transition: background 0.3s, border-color 0.3s, box-shadow 0.3s;
+  }
+
+  .panel-header {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .panel-header .icon {
+    width: 28px; height: 28px;
+    background: linear-gradient(135deg, rgba(59,130,246,0.2), rgba(6,182,212,0.2));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+  }
+
+  .panel-header h2 {
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .pct-popover-wrap { margin-left: auto; position: relative; }
+
+  .pct-popover-btn {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 4px 9px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    color: var(--muted);
+    transition: border-color 0.2s, background 0.2s;
+    line-height: 1;
+  }
+
+  .pct-popover-btn:hover { border-color: var(--accent); background: var(--surface2); }
+
+  .pct-popover {
+    display: none;
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.14);
+    z-index: 200;
+    min-width: 300px;
+    overflow: hidden;
+  }
+
+  .pct-popover.open { display: block; }
+
+  .pct-popover-title {
+    padding: 11px 16px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .params-panel { position: relative; margin-top: 10px; overflow: visible !important; }
+
+  .params-label {
+    position: absolute;
+    top: -10px; left: 16px;
+    background: var(--surface);
+    padding: 0 8px;
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 0.62rem;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    z-index: 1;
+  }
+
+  .panel-body { padding: 24px; }
+
+  .field { margin-bottom: 20px; }
+
+  label {
+    display: block;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  label.label-sm { font-size: 0.65rem; }
+
+  .input-wrap { position: relative; }
+
+  .input-prefix {
+    position: absolute; left: 14px; top: 50%;
+    transform: translateY(-50%);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.85rem; color: var(--muted);
+    pointer-events: none;
+  }
+
+  .input-suffix {
+    position: absolute; right: 14px; top: 50%;
+    transform: translateY(-50%);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.85rem; color: var(--muted);
+    pointer-events: none;
+  }
+
+  input[type="number"], input[type="text"], select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.9rem;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s, background 0.3s, color 0.3s;
+    -moz-appearance: textfield;
+  }
+
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+  input[type="number"]:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
+  }
+
+  .has-prefix input { padding-left: 32px; }
+  .has-suffix input { padding-right: 40px; }
+
+  select { cursor: pointer; appearance: none; }
+
+  .inflation-box {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+    padding: 12px 16px;
+    margin-bottom: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: border-color 0.2s;
+  }
+
+  .inflation-box:has(#inflationCheck:checked) {
+    border-color: rgba(59,130,246,0.3);
+    background: rgba(59,130,246,0.03);
+  }
+
+  .inflation-inner { display: flex; align-items: center; gap: 10px; transition: opacity 0.3s; }
+  .inflation-inner.disabled { opacity: 0.35; pointer-events: none; }
+  .inflation-inner label { margin: 0; white-space: nowrap; font-size: 0.65rem; }
+  .inflation-inner .input-wrap { flex: 1; max-width: 110px; }
+  .inflation-inner input { padding: 8px 32px 8px 14px; font-size: 0.82rem; }
+
+  .checkbox-field {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: border-color 0.2s;
+    margin-bottom: 20px;
+  }
+
+  .checkbox-field:hover { border-color: var(--accent); }
+  .checkbox-field input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+  .checkbox-field .cb-label { font-size: 0.60rem; font-weight: 500; color: var(--text); cursor: pointer; letter-spacing: 0; text-transform: none; margin-bottom: 0; }
+
+
+
+  /* ---- Paliers de retrait ---- */
+  .paliers-toggle-row {
+    display: flex; align-items: center; gap: 8px;
+    margin-top: 10px; margin-bottom: 0;
+  }
+  .paliers-toggle-label {
+    font-size: 11px; font-weight: 500; color: var(--muted);
+    cursor: pointer; user-select: none; flex: 1;
+  }
+  .paliers-toggle-switch {
+    position: relative; width: 32px; height: 18px; flex-shrink: 0;
+  }
+  .paliers-toggle-switch input { opacity: 0; width: 0; height: 0; }
+  .paliers-slider {
+    position: absolute; inset: 0; background: var(--border);
+    border-radius: 99px; cursor: pointer; transition: background 0.2s;
+  }
+  .paliers-slider::before {
+    content: ''; position: absolute;
+    width: 12px; height: 12px; top: 3px; left: 3px;
+    background: #fff; border-radius: 50%; transition: transform 0.2s;
+  }
+  .paliers-toggle-switch input:checked + .paliers-slider { background: var(--accent); }
+  .paliers-toggle-switch input:checked + .paliers-slider::before { transform: translateX(14px); }
+
+  .paliers-section {
+    margin-top: 10px;
+    padding: 10px;
+    background: color-mix(in srgb, var(--accent) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+    border-radius: 10px;
+  }
+
+  .palier-row {
+    display: grid;
+    grid-template-columns: 2fr 1.6fr auto;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .palier-row:last-child { margin-bottom: 0; }
+  .palier-label {
+    font-size: 10px; font-weight: 600; color: var(--accent);
+    text-transform: uppercase; letter-spacing: 0.05em;
+    grid-column: 1 / -1;
+    margin-bottom: 2px;
+  }
+  .palier-input-wrap {
+    position: relative; display: flex; align-items: center;
+  }
+  .palier-input-wrap input {
+    width: 100%; padding: 5px 26px 5px 6px;
+    border: 1.5px solid var(--border); border-radius: 7px;
+    background: var(--surface); color: var(--text);
+    font-family: 'DM Mono', monospace; font-size: 11px;
+    outline: none; transition: border-color 0.2s;
+  }
+  .palier-input-wrap input:focus { border-color: var(--accent); }
+  .palier-input-wrap .pu { position: absolute; right: 6px; font-size: 10px; color: var(--muted); pointer-events: none; }
+  .palier-del-btn {
+    width: 22px; height: 22px; border-radius: 6px;
+    border: 1px solid var(--border); background: transparent;
+    color: var(--muted); cursor: pointer; font-size: 13px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s; flex-shrink: 0;
+  }
+  .palier-del-btn:hover { border-color: var(--red); color: var(--red); background: color-mix(in srgb, var(--red) 8%, transparent); }
+  .palier-add-btn {
+    width: 100%; margin-top: 8px; padding: 5px 0;
+    border: 1.5px dashed color-mix(in srgb, var(--accent) 40%, transparent);
+    border-radius: 8px; background: transparent;
+    color: var(--accent); font-size: 11px; font-weight: 500;
+    font-family: 'Instrument Sans', sans-serif;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .palier-add-btn:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); border-style: solid; }
+  .palier-divider { height: 1px; background: color-mix(in srgb, var(--accent) 15%, transparent); margin: 6px 0; }
+
+  .mode-toggle-row { display: flex; gap: 8px; margin-bottom: 16px; }
+
+  .mode-btn {
+    flex: 1; padding: 8px 12px; border-radius: 10px;
+    border: 1.5px solid var(--border); background: transparent;
+    color: var(--muted); font-family: 'Instrument Sans', sans-serif;
+    font-size: 12px; font-weight: 500; cursor: pointer;
+    transition: all 0.2s; text-align: center; white-space: nowrap;
+  }
+
+  .mode-btn.active { border-color: var(--accent); background: rgba(37,99,176,0.08); color: var(--accent); }
+  :root.dark .mode-btn.active { background: rgba(37,99,176,0.1); }
+  .mode-btn:hover:not(.active) { border-color: var(--muted); color: var(--text); }
+
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+  .btn-run {
+    width: 100%; padding: 14px;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+    border: none; border-radius: 10px;
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 0.9rem; font-weight: 600; color: #fff;
+    cursor: pointer; letter-spacing: 0.04em;
+    transition: opacity 0.2s, transform 0.1s;
+    position: relative; overflow: hidden;
+  }
+
+  .btn-run::before { content: ''; position: absolute; inset: 0; background: rgba(255,255,255,0); transition: background 0.2s; }
+  .btn-run:hover::before { background: rgba(255,255,255,0.08); }
+  .btn-run:active { transform: scale(0.99); }
+  .btn-run:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .results-area { display: flex; flex-direction: column; gap: 24px; }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 700px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px;
+    transition: border-color 0.2s, background 0.3s, box-shadow 0.3s;
+    box-shadow: var(--shadow);
+  }
+
+  .stat-card:hover { border-color: var(--subtle); }
+
+  .stat-label { font-size: 0.68rem; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 6px; }
+  .stat-value { font-family: 'DM Mono', monospace; font-size: 1.25rem; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat-value.green { color: var(--green); }
+  .stat-value.red { color: var(--red); }
+  .stat-value.gold { color: var(--gold); }
+  .stat-value.blue { color: var(--accent); }
+  .stat-sub { font-size: 0.68rem; color: var(--muted); margin-top: 2px; font-family: 'DM Mono', monospace; }
+
+  .chart-panel { position: relative; }
+
+  canvas { display: block; width: 100% !important; }
+
+  .prob-bar-wrap { margin-top: 4px; }
+  .prob-bar-track { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+  .prob-bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--red), var(--gold), var(--green)); transition: width 0.8s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+  .dist-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 700px) { .dist-row { grid-template-columns: 1fr; } }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; padding: 12px 20px; border-top: 1px solid var(--border); }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.72rem; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .legend-line { width: 20px; height: 2px; flex-shrink: 0; border-radius: 1px; }
+
+  .placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px 24px; text-align: center; gap: 12px; }
+  .placeholder-icon { font-size: 3rem; opacity: 0.2; }
+  .placeholder h3 { font-family: 'DM Serif Display', serif; font-size: 1.3rem; color: var(--muted); }
+  .placeholder p { font-size: 0.8rem; color: var(--subtle); max-width: 300px; line-height: 1.6; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner { width: 32px; height: 32px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+
+  .pct-table { width: 100%; border-collapse: collapse; font-family: 'DM Mono', monospace; font-size: 0.78rem; }
+  .pct-table th { padding: 8px 12px; text-align: left; font-size: 0.68rem; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; border-bottom: 1px solid var(--border); }
+  .pct-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .pct-table tr:last-child td { border-bottom: none; }
+  .pct-table td:last-child { text-align: right; }
+  .pct-badge { display: inline-block; width: 42px; height: 5px; border-radius: 2px; vertical-align: middle; margin-right: 8px; }
+
+  .mc-footer { margin-top: 48px; padding: 24px 0; border-top: 1px solid var(--border); text-align: center; }
+  .mc-footer p { font-size: 0.72rem; color: var(--subtle); font-family: 'DM Mono', monospace; letter-spacing: 0.05em; }
+
+  #tooltip-box {
+    position: fixed;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 13px;
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 0.75rem; font-weight: 400; color: var(--text);
+    line-height: 1.55; width: 280px; white-space: normal;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.13);
+    pointer-events: none; opacity: 0; transition: opacity 0.15s; z-index: 9999;
+  }
+
+  #tooltip-box.visible { opacity: 1; }
+
+  .tip {
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 0.65rem; color: var(--muted); cursor: help;
+    position: relative; vertical-align: middle; margin-left: 3px;
+    font-style: normal; text-transform: none; letter-spacing: 0;
+  }
+  .tip:hover { color: var(--accent); }
+
+  .sc-tabs { display: flex; gap: 8px; padding: 14px 20px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+
+  .sc-tab {
+    padding: 6px 14px; border-radius: 6px; border: 1px solid var(--border);
+    background: transparent; font-family: 'DM Mono', monospace; font-size: 0.72rem;
+    color: #0a0f1e; cursor: pointer; transition: all 0.15s; letter-spacing: 0.05em;
+    display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.3;
+  }
+
+  :root.dark .sc-tab { color: #f1f5f9; }
+
+  .sc-tab-cagr {
+    font-size: 0.62rem; opacity: 0.75; letter-spacing: 0; font-weight: 400;
+  }
+  .sc-tab.active .sc-tab-cagr { opacity: 0.9; }
+
+  .sc-tab:hover { border-color: var(--sc-color, var(--accent)); color: var(--text); }
+  .sc-tab.active { background: var(--sc-color, var(--accent)); border-color: var(--sc-color, var(--accent)); color: #fff; font-weight: 500; }
+
+  .sc-table-wrap { display: none; }
+  .sc-table-wrap.active { display: block; overflow-x: auto; }
+
+  .sc-table { width: 100%; border-collapse: collapse; font-family: 'DM Mono', monospace; font-size: 0.76rem; white-space: nowrap; }
+  .sc-table thead th { padding: 9px 14px; text-align: right; font-size: 0.65rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; border-bottom: 2px solid var(--border); background: var(--surface); position: sticky; top: 0; z-index: 1; }
+  .sc-table thead th:first-child { text-align: left; }
+  .sc-table td { padding: 7px 14px; border-bottom: 1px solid var(--border); color: var(--text); }
+  .sc-table tr:last-child td { border-bottom: none; }
+  .sc-table tr:hover td { background: var(--surface2); }
+  .sc-year { font-weight: 500; color: var(--muted); text-align: left; }
+  .sc-num { text-align: right; }
+  .sc-withdrawal { color: var(--orange) !important; }
+  .sc-end { font-weight: 500; }
+  .sc-row-ruined td { background: rgba(239,68,68,0.04); }
+
+  .fade-in { animation: fadeUp 0.4s ease forwards; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* ===================== MC LINK BOX ===================== */
+  .mc-link-box {
+    margin-top: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    transition: border-color 0.2s, background 0.25s;
+  }
+
+  .mc-link-box:has(#useMcData:checked) {
+    border-color: rgba(59,130,246,0.4);
+    background: color-mix(in srgb, var(--accent) 4%, transparent);
+  }
+
+  .mc-link-header {
+    padding: 0;
+  }
+
+  .mc-link-toggle {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center;
+    gap: 0;
+    padding: 12px 14px;
+    cursor: pointer;
+    margin-bottom: 0 !important;
+    font-size: 13px;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--text);
+    width: 100%;
+  }
+
+  .mc-link-label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .mc-link-icon { font-size: 14px; }
+
+  .mc-link-body {
+    padding: 10px 14px 14px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .mc-link-no-data {
+    font-size: 11px;
+    color: var(--gold);
+    font-style: italic;
+  }
+
+  .mc-scenario-btns {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .mc-scen-btn {
+    flex: 1;
+    padding: 5px 8px;
+    border-radius: 6px;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-family: "DM Mono", monospace;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+
+  .mc-scen-btn:hover { border-color: var(--accent); color: var(--text); }
+  .mc-scen-btn.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); font-weight: 600; }
+
+  .mc-link-info {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: "DM Mono", monospace;
+    line-height: 1.5;
+    padding: 8px 10px;
+    background: var(--surface2);
+    border-radius: 6px;
+    border-left: 2px solid var(--accent);
+  }
+
+  /* Portfolio column in retraite table */
+  td.portfolio-val { color: #059669; }
+  :root.dark td.portfolio-val { color: #10b981; }
+
+  /* ===================== RETRAITE PAGE ===================== */
+  .ret-layout {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    min-height: calc(100vh - var(--header-h));
+  }
+
+  @media (max-width: 1000px) { .ret-layout { grid-template-columns: 1fr; } }
+
+  .ret-sidebar {
+    border-right: 1px solid var(--border);
+    padding: 32px 24px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    background: var(--surface);
+    transition: background 0.3s, border-color 0.3s;
+  }
+
+  .section-title {
+    font-size: 10px; letter-spacing: 3px; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 14px; display: flex; align-items: center; gap: 8px;
+  }
+
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .param-group {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    padding: 20px; position: relative;
+    border-radius: 8px;
+    transition: background 0.25s, border-color 0.25s;
+  }
+
+  .param-group::before { content: ''; position: absolute; top: 0; left: 0; width: 3px; height: 100%; border-radius: 3px 0 0 3px; }
+  .param-group.pension::before { background: var(--pension); }
+  .param-group.rrq::before { background: var(--rrq); }
+  .param-group.psv::before { background: var(--psv); }
+  .param-group.general::before { background: var(--muted); }
+  .param-group.simulateur::before { background: var(--accent); }
+
+  .param-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 12px; }
+  .param-label strong { font-weight: 500; }
+
+  .ret-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; display: inline-block; margin-right: 8px; }
+  .param-group.pension .ret-dot { background: var(--pension); }
+  .param-group.rrq .ret-dot { background: var(--rrq); }
+  .param-group.psv .ret-dot { background: var(--psv); }
+
+  .ret-label { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; font-size: 13px; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); }
+  .ret-label:last-child { margin-bottom: 0; }
+
+  .label-text { font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+
+  .ret-sidebar input[type="number"],
+  .ret-sidebar select {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    padding: 8px 12px;
+    width: 100%;
+    outline: none;
+    border-radius: 6px;
+    transition: border-color 0.2s, background 0.25s, color 0.25s;
+    -moz-appearance: textfield;
+  }
+
+  .ret-sidebar input[type="number"]::-webkit-outer-spin-button,
+  .ret-sidebar input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+  .ret-sidebar input[type="number"]:focus,
+  .ret-sidebar select:focus { border-color: var(--accent); }
+  .ret-sidebar select option { background: var(--surface2); }
+
+  .input-with-unit { position: relative; }
+  .input-with-unit input { padding-right: 40px; }
+  .unit { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 11px; pointer-events: none; }
+
+  .ret-main {
+    padding: 32px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  @media (max-width: 900px) { .stats-row { grid-template-columns: repeat(2, 1fr); } }
+
+  .ret-stats-cards {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+  @media (max-width: 900px) { .ret-stats-cards { grid-template-columns: repeat(2, 1fr); } }
+
+  .ret-stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 12px 16px; position: relative; overflow: hidden;
+    border-radius: 8px;
+    transition: background 0.25s, border-color 0.25s;
+  }
+
+  .ret-stat-card::after { content: ''; position: absolute; bottom: 0; left: 0; width: 100%; height: 2px; }
+  .ret-stat-card.pension::after { background: var(--pension); }
+  .ret-stat-card.rrq::after { background: var(--rrq); }
+  .ret-stat-card.psv::after { background: var(--psv); }
+  .ret-stat-card.total::after { background: var(--total); }
+
+  .ret-stat-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--text); font-weight: 700; margin-bottom: 8px; }
+  .ret-stat-value { font-family: 'DM Serif Display', serif; font-size: 26px; font-weight: 400; }
+  .ret-stat-value.pension { color: var(--pension); }
+  .ret-stat-value.rrq { color: var(--rrq); }
+  .ret-stat-value.psv { color: var(--psv); }
+  .ret-stat-value.total { color: var(--total); }
+  .ret-stat-sub { font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+  .chart-container {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 28px; position: relative; border-radius: 8px;
+    transition: background 0.25s, border-color 0.25s;
+  }
+
+  .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+  .chart-title { font-family: 'DM Serif Display', serif; font-size: 18px; font-weight: 400; }
+
+  .view-toggle { display: flex; border: 1px solid var(--border); overflow: hidden; border-radius: 6px; }
+  .view-btn {
+    padding: 6px 14px; background: transparent; border: none;
+    color: var(--muted); cursor: pointer; font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing: 1px; text-transform: uppercase; transition: all 0.2s;
+  }
+  .view-btn:not(:last-child) { border-right: 1px solid var(--border); }
+  .view-btn.active { background: var(--accent); color: var(--bg); }
+
+  .ret-canvas { width: 100% !important; max-height: 220px; }
+
+  .table-container { background: var(--surface); border: 1px solid var(--border); overflow-x: auto; border-radius: 8px; transition: background 0.25s, border-color 0.25s; }
+
+  .ret-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  #histDataTable { font-size: 15px; }
+  #histDataTable th { font-size: 12px; }
+  .ret-table thead tr { background: var(--surface2); border-bottom: 1px solid var(--border); }
+  .ret-table th { padding: 12px 16px; text-align: right; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); font-weight: 400; white-space: nowrap; }
+  .ret-table th:first-child { text-align: left; }
+  .ret-table th:first-child, .ret-table td:first-child { width: 1%; white-space: nowrap; }
+  .ret-table tbody tr { border-bottom: 1px solid var(--border); transition: background 0.15s; }
+  .ret-table tbody tr:hover { background: var(--surface2); }
+  .ret-table tbody tr:last-child { border-bottom: none; }
+  .ret-table td { padding: 10px 16px; text-align: right; white-space: nowrap; }
+  .ret-table td:first-child { text-align: left; color: var(--muted); }
+
+  .age-badge { display: inline-block; padding: 2px 8px; font-size: 11px; border-radius: 4px; }
+  .age-badge.start { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
+
+  td.pension-val { color: var(--pension); }
+  td.rrq-val { color: var(--rrq); }
+  td.psv-val { color: var(--psv); }
+  td.total-val { color: var(--total); font-weight: 500; }
+
+  .ret-legend { display: flex; gap: 20px; flex-wrap: wrap; }
+  .ret-legend-item { display: flex; align-items: center; gap: 7px; font-size: 11px; }
+  .ret-legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+
+  /* Mode pension toggle in ret sidebar */
+  .ret-view-toggle { display: flex; border: 1px solid var(--border); overflow: hidden; margin-bottom: 16px; width: 100%; border-radius: 6px; }
+  .ret-view-btn {
+    flex: 1; padding: 6px 14px; background: transparent; border: none;
+    color: var(--muted); cursor: pointer; font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing: 1px; text-transform: uppercase; transition: all 0.2s;
+  }
+  .ret-view-btn:not(:last-child) { border-right: 1px solid var(--border); }
+  .ret-view-btn.active { background: var(--accent); color: var(--bg); }
+
+  /* ===================== NAV UPDATE BADGE ===================== */
+  .nav-update-badge {
+    display: none;
+    margin-left: auto;
+    width: 8px;
+    height: 8px;
+    background: #22d3ee;
+    border-radius: 50%;
+    flex-shrink: 0;
+    position: relative;
+    animation: badgePop 0.3s cubic-bezier(.34,1.56,.64,1) forwards;
+    cursor: default;
+  }
+
+  .nav-update-badge.visible { display: inline-block; }
+
+  /* Tooltip on badge */
+  .nav-update-badge::after {
+    content: 'Planificateur mis à jour';
+    position: absolute;
+    left: calc(100% + 10px);
+    top: 50%;
+    transform: translateY(-50%);
+    background: #0f172a;
+    color: #e2e8f0;
+    font-size: 11px;
+    font-family: 'Instrument Sans', sans-serif;
+    font-weight: 500;
+    white-space: nowrap;
+    padding: 5px 10px;
+    border-radius: 6px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    z-index: 300;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+  }
+
+  .nav-update-badge:hover::after { opacity: 1; }
+
+  /* Also show tooltip when nav is collapsed (badge floats to the right of icon) */
+  .left-nav.collapsed .nav-update-badge {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    transform: translateY(-50%);
+    margin-left: 0;
+  }
+
+  @keyframes badgePop {
+    from { opacity: 0; transform: scale(0.4); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+
+  /* ===================== RESPONSIVE ===================== */
+  @media (max-width: 768px) {
+    :root { --nav-w: 0px; --nav-collapsed-w: 0px; }
+    .left-nav { display: none; }
+    .page-content { margin-left: 0 !important; }
+  }
+
+</style>
+</head>
+<body>
+
+<div id="tooltip-box"></div>
+<div id="nav-tooltip"></div>
+
+<!-- ===================== HEADER ===================== -->
+<header>
+  <div class="header-icon-wrap">📈</div>
+  <div class="header-divider"></div>
+  <h1>Outils de <em>planification de retraite</em></h1>
+  <div class="header-divider"></div>
+  <p class="header-disclaimer">À titre informatif seulement — ne constitue pas un conseil financier</p>
+  <div class="header-spacer"></div>
+  <button class="theme-toggle" onclick="toggleTheme()" title="Changer le thème">
+    <span class="toggle-icon" id="toggle-icon">🌙</span>
+    <div class="toggle-track"><div class="toggle-thumb"></div></div>
+    <span id="toggle-label">Sombre</span>
+  </button>
+</header>
+
+<!-- ===================== APP SHELL ===================== -->
+<div class="app-shell">
+
+  <!-- LEFT NAV -->
+  <nav class="left-nav" id="leftNav">
+    <button class="nav-toggle-btn" onclick="toggleNav()" title="Réduire/agrandir le menu">
+      <span class="nav-toggle-icon">◀</span>
+      <span class="nav-toggle-label">Réduire</span>
+    </button>
+
+    <div class="nav-section-title">Navigation</div>
+
+    <button class="nav-item active" id="nav-monte" onclick="showPage('monte')" data-tooltip="Simulateur">
+      <span class="nav-icon">📊</span>
+      <span class="nav-label">
+        Simulateur
+        <small>Rendement &amp; Retrait</small>
+      </span>
+    </button>
+
+    <div class="nav-divider"></div>
+
+    <button class="nav-item" id="nav-retraite" onclick="showPage('retraite')" data-tooltip="Planificateur">
+      <span class="nav-icon">🏖️</span>
+      <span class="nav-label">
+        Planificateur
+        <small>Retraite & rentes</small>
+      </span>
+    </button>
+    <div class="nav-divider"></div>
+
+    <button class="nav-item" id="nav-donnees" onclick="showPage('donnees')" data-tooltip="Données historiques">
+      <span class="nav-icon">📋</span>
+      <span class="nav-label">
+        Données
+        <small>Historique indices</small>
+      </span>
+    </button>
+
+  </nav>
+
+  <!-- PAGE CONTENT -->
+  <div class="page-content">
+
+    <!-- ==================== PAGE MONTE CARLO ==================== -->
+    <div class="page active" id="page-monte">
+      <div class="mc-container">
+        <div class="mc-layout">
+
+          <!-- LEFT: Controls -->
+          <aside class="sim-sidebar">
+
+            <!-- Mode toggle -->
+            <div class="sim-section-title" style="cursor:default;margin-top:0;">Mode de simulation</div>
+            <div class="mode-toggle-row" style="margin-bottom:0;">
+              <button class="mode-btn active" id="btn-historique" onclick="setSimMode('historique')">🎲 Monte Carlo</button>
+              <button class="mode-btn" id="btn-fixe" onclick="setSimMode('fixe')">📈 Taux fixe</button>
+            </div>
+
+            <!-- Portefeuille -->
+            <div class="sim-section-title" onclick="toggleSimSection(this)"><span class="sim-chevron">▼</span>Portefeuille</div>
+            <div class="sim-section-body"><div class="param-group general">
+                <label class="ret-label">
+                  <span class="label-text">Âge au début <span class="tip" data-tip="Votre âge au moment où commence la simulation. Utilisé pour définir des paliers de retrait par âge.">ⓘ</span></span>
+                  <div class="input-with-unit">
+                    <input type="number" id="startAgeSimu" value="55" min="30" max="90" step="1" oninput="if(getPaliersEnabled()) renderPaliers()">
+                    <span class="unit">ans</span>
+                  </div>
+                </label>
+                <label class="ret-label">
+                  <span class="label-text">Valeur initiale <span class="tip" data-tip="Montant total de votre portefeuille au début de la simulation.">ⓘ</span></span>
+                  <div class="input-with-unit">
+                    <input type="number" id="portfolioValue" value="1000000" min="0" step="1000">
+                    <span class="unit">$</span>
+                  </div>
+                </label>
+                <label class="ret-label">
+                  <span class="label-text">Horizon de projection <span class="tip" data-tip="Nombre d'années sur lesquelles la simulation est effectuée.">ⓘ</span></span>
+                  <div class="input-with-unit">
+                    <input type="number" id="years" value="40" min="5" max="60" step="1">
+                    <span class="unit">ans</span>
+                  </div>
+                </label>
+              </div></div>
+
+            <!-- Retraits -->
+            <div class="sim-section-title" onclick="toggleSimSection(this)"><span class="sim-chevron">▼</span>Retraits</div>
+            <div class="sim-section-body"><div class="param-group" style="--pg-color:var(--orange);">
+                <input type="hidden" id="annualWithdrawal" value="30000">
+
+                <!-- Paliers de retrait (toujours actifs) -->
+                <div id="paliersSection" style="margin-top:0;">
+                  <div class="paliers-section" style="background:transparent; border:none; padding:0;">
+                    <div id="paliersList"></div>
+                    <button class="palier-add-btn" onclick="addPalier()">+ Ajouter un palier</button>
+                  </div>
+                </div>
+
+                <!-- Inflation -->
+                <div id="inflationBox" style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+                  <label class="ret-label" style="margin-bottom:0;">
+                    <span class="label-text" style="display:flex;align-items:center;justify-content:space-between;">
+                      <span>Indexation inflation <span class="tip" data-tip="Si activé, le montant du retrait augmente chaque année selon le taux d'inflation choisi, pour maintenir le même pouvoir d'achat.">ⓘ</span></span>
+                      <label class="paliers-toggle-switch">
+                        <input type="checkbox" id="inflationCheck" checked>
+                        <span class="paliers-slider"></span>
+                      </label>
+                    </span>
+                    <div class="input-with-unit">
+                      <input type="number" id="inflationRate" value="2" min="0" max="20" step="0.1">
+                      <span class="unit">%/an</span>
+                    </div>
+                  </label>
+                </div>
+              </div></div>
+
+            <!-- Méthode -->
+            <div id="opts-historique" style="margin-top:28px;">
+            <div class="sim-section-title" onclick="toggleSimSection(this)"><span class="sim-chevron">▼</span>Données historiques</div>
+            <div class="sim-section-body"><div class="param-group" style="--pg-color:var(--accent2);">
+                <label class="ret-label">
+                  <span class="label-text">Indice <span class="tip" data-tip="Données annuelles ajustées pour dividendes.<br><br><b>iShares (synthétiques 1988–2024)</b><br>· XEQT — 100% actions mondiales<br>· XGRO — 80% actions / 20% obl.<br>· XBAL — 60% actions / 40% obl.<br>· XCNS — 40% actions / 60% obl.<br><br><b>Indices classiques</b><br>· S&amp;P 500 — 1928–2024<br>· TSX — 1956–2024<br>· Port. 60/40 — S&amp;P 500 + Obl. US<br>· Port. 80/20 — S&amp;P 500 + Obl. US">ⓘ</span></span>
+                  <select id="histIndex">
+                    <option value="xeqt" selected>XEQT — 100% actions (1988–2024)</option>
+                    <option value="xgro">XGRO — 80/20 actions/obl. (1988–2024)</option>
+                    <option value="xbal">XBAL — 60/40 actions/obl. (1988–2024)</option>
+                    <option value="xcns">XCNS — 40/60 actions/obl. (1988–2024)</option>
+                    <option value="p6040">Portefeuille 60/40 (1928–2024)</option>
+                    <option value="p8020">Portefeuille 80/20 (1928–2024)</option>
+                    <option value="sp500">S&amp;P 500 (1928–2024)</option>
+                    <option value="tsx">TSX (1956–2024)</option>
+                  </select>
+                </label>
+                <label class="ret-label" style="margin-bottom:0;">
+                  <span class="label-text">Méthode <span class="tip" data-tip="<b>Bootstrap</b><br>Chaque année tirée indépendamment au hasard. Grande diversité mais ignore les cycles.<br><br><b>Séquences 5 ans</b><br>Blocs consécutifs de 5 ans. Préserve les cycles courts.<br><br><b>Séquences 7 ans</b><br>Blocs de 7 ans. Capture mieux les récessions prolongées.<br><br><b>Séquences 10 ans</b><br>Blocs de 10 ans. Reproduit les grandes décennies (ex: années 70, 2000–2009).">ⓘ</span></span>
+                  <select id="histMethod">
+                    <option value="bootstrap">Bootstrap — années indépendantes</option>
+                    <option value="block">Séquences consécutives (blocs 5 ans)</option>
+                    <option value="block7">Séquences consécutives (blocs 7 ans)</option>
+                    <option value="block10">Séquences consécutives (blocs 10 ans)</option>
+                  </select>
+                </label>
+              </div></div>
+            </div>
+
+            <div id="opts-fixe" style="display:none; margin-top:28px;">
+            <div class="sim-section-title" onclick="toggleSimSection(this)"><span class="sim-chevron">▼</span>Taux fixe</div>
+            <div class="sim-section-body"><div class="param-group" style="--pg-color:var(--accent);">
+                <label class="ret-label" style="margin-bottom:0;">
+                  <span class="label-text">Taux de rendement annuel <span class="tip" data-tip="Rendement annuel fixe appliqué à chaque année de la simulation.">ⓘ</span></span>
+                  <div class="input-with-unit">
+                    <input type="number" id="fixedRate" value="5" min="-20" max="50" step="0.1">
+                    <span class="unit">%</span>
+                  </div>
+                </label>
+              </div></div>
+            </div>
+
+            <div id="numSimsField" style="margin-top:28px;">
+            <div class="sim-section-title" onclick="toggleSimSection(this)"><span class="sim-chevron">▼</span>Simulation</div>
+            <div class="sim-section-body"><div class="param-group general">
+                <label class="ret-label" style="margin-bottom:0;">
+                  <span class="label-text">Nombre de simulations <span class="tip" data-tip="Nombre de trajectoires aléatoires générées. Plus ce nombre est élevé, plus les résultats sont précis.">ⓘ</span></span>
+                  <input type="number" id="numSims" value="1000" min="100" max="10000" step="100">
+                </label>
+              </div></div>
+            </div>
+
+            <button class="btn-run" id="runBtn" onclick="runSimulation()">
+              Lancer la simulation
+            </button>
+
+          </aside>
+
+          <!-- RIGHT: Results -->
+          <main>
+            <div class="results-area" id="resultsArea">
+              <div class="panel" id="placeholder">
+                <div class="placeholder">
+                  <div class="placeholder-icon">📊</div>
+                  <h3>Prêt à simuler</h3>
+                  <p>Configurez vos paramètres et lancez la simulation pour voir les projections de votre portefeuille.</p>
+                </div>
+              </div>
+            </div>
+            <div class="mc-footer">
+              <p>À titre informatif seulement — Les simulations sont basées sur des rendements historiques réels et ne constituent pas des conseils financiers.</p>
+            </div>
+          </main>
+        </div>
+
+      </div>
+    </div><!-- /page-monte -->
+
+    <!-- ==================== PAGE RETRAITE ==================== -->
+    <div class="page" id="page-retraite">
+      <div class="ret-layout">
+
+        <!-- SIDEBAR PARAMS -->
+        <div class="ret-sidebar">
+
+          <div class="sim-section-title" onclick="toggleSimSection(this)"><span class="sim-chevron">▼</span>Profil</div>
+          <div class="sim-section-body"><div class="param-group general">
+              <label class="ret-label">
+                <span class="label-text">Année de naissance</span>
+                <input type="number" id="birthYear" value="1971" min="1940" max="2000">
+              </label>
+              <label class="ret-label">
+                <span class="label-text">Âge de début de la retraite</span>
+                <input type="number" id="retirementAge" value="60" min="45" max="75">
+              </label>
+              <label class="ret-label">
+                <span class="label-text">Âge de simulation (fin)</span>
+                <input type="number" id="endAge" value="95" min="60" max="100">
+              </label>
+              <div style="display:flex; align-items:center; justify-content:space-between; padding-top:10px; border-top:1px solid var(--border); margin-top:4px;">
+                <span class="label-text" style="margin:0;">Indexation à l'inflation</span>
+                <label class="paliers-toggle-switch">
+                  <input type="checkbox" id="globalIndexation" checked onchange="onGlobalIndexationChange()">
+                  <span class="paliers-slider"></span>
+                </label>
+              </div>
+            </div></div>
+
+          <!-- MC INTEGRATION -->
+          <div class="sim-section-title" onclick="toggleSimSection(this)"><span class="sim-chevron">▼</span>Simulateur</div>
+          <div class="sim-section-body">
+            <div class="param-group simulateur" style="padding:0; overflow:hidden;">
+            <div class="mc-link-box" id="mcLinkBox" style="border:none; border-radius:0; margin:0;">
+              <div class="mc-link-header">
+                <label class="mc-link-toggle" for="useMcData" style="justify-content:space-between;">
+                  <span class="mc-link-label">
+                    <span class="mc-link-icon">&#128279;</span>
+                    Utiliser les retraits du Simulateur
+                  </span>
+                  <label class="paliers-toggle-switch" style="flex-shrink:0;">
+                    <input type="checkbox" id="useMcData" onchange="onMcLinkChange()">
+                    <span class="paliers-slider"></span>
+                  </label>
+                </label>
+              </div>
+              <div class="mc-link-body" id="mcLinkBody" style="display:none;">
+                <div class="mc-link-no-data" id="mcLinkNoData">
+                  &#9888;&#65039; Lancez d'abord une simulation dans le Simulateur
+                </div>
+                <div id="mcLinkControls" style="display:none;">
+                  <span class="label-text" style="display:block;margin-bottom:6px;">Scénario à utiliser</span>
+                  <div class="mc-scenario-btns">
+                    <button class="mc-scen-btn" id="mcScenWorst" onclick="setMcScenario('worst')">😟 Pire</button>
+                    <button class="mc-scen-btn" onclick="setMcScenario('p10')">P10</button>
+                    <button class="mc-scen-btn active" onclick="setMcScenario('p50')">P50</button>
+                    <button class="mc-scen-btn" onclick="setMcScenario('p90')">P90</button>
+                    <button class="mc-scen-btn" id="mcScenFixed" onclick="setMcScenario('fixed')" style="display:none;">Taux fixe</button>
+                  </div>
+                  <div style="margin-top:10px;">
+                    <span class="label-text" style="display:block;margin-bottom:6px;">Âge de début des retraits</span>
+                    <div class="input-with-unit" style="max-width:120px;">
+                      <input type="number" id="mcWithdrawalStartAge" value="55" min="45" max="85" step="1" onchange="retRender()" oninput="retRender()">
+                      <span class="unit">ans</span>
+                    </div>
+                  </div>
+                  <div class="mc-link-info" id="mcLinkInfo"></div>
+                </div>
+              </div>
+            </div>
+            </div><!-- /param-group -->
+          </div>
+
+          <!-- FOND DE PENSION -->
+          <div class="sim-section-title" onclick="toggleSimSection(this)"><span class="sim-chevron">▼</span>Fond de pension</div>
+          <div class="sim-section-body"><div class="param-group pension">
+              <div class="param-label" style="margin-bottom:14px;">
+                <span><span class="ret-dot"></span>Fond de pension</span>
+                <label class="paliers-toggle-switch">
+                  <input type="checkbox" id="pensionEnabled" checked onchange="onPensionEnabledChange()">
+                  <span class="paliers-slider"></span>
+                </label>
+              </div>
+              <div id="pensionFields">
+              <div class="ret-view-toggle">
+                <button class="ret-view-btn active" id="btnRREGOP" onclick="setPensionMode('rregop')">RREGOP</button>
+                <button class="ret-view-btn" id="btnPension" onclick="setPensionMode('pension')">Pension</button>
+              </div>
+
+              <div id="fieldsRREGOP">
+                <label class="ret-label">
+                  <span class="label-text">Âge de retraite (fin d'emploi, min. 55 ans)</span>
+                  <select id="pensionAge">
+                    <option value="55">55 ans</option><option value="56">56 ans</option><option value="57">57 ans</option>
+                    <option value="58">58 ans</option><option value="59">59 ans</option><option value="60" selected>60 ans</option>
+                    <option value="61">61 ans</option><option value="62">62 ans</option><option value="63">63 ans</option>
+                    <option value="64">64 ans</option><option value="65">65 ans</option>
+                  </select>
+                </label>
+                <label class="ret-label">
+                  <span class="label-text">Âge de début de la rente RREGOP</span>
+                  <select id="rregopRenteAge">
+                    <option value="55">55 ans</option><option value="56">56 ans</option><option value="57">57 ans</option>
+                    <option value="58">58 ans</option><option value="59">59 ans</option><option value="60" selected>60 ans</option>
+                    <option value="61">61 ans (sans pénalité)</option><option value="62">62 ans</option><option value="63">63 ans</option>
+                    <option value="64">64 ans</option><option value="65">65 ans</option>
+                  </select>
+                </label>
+                <label class="ret-label">
+                  <span class="label-text">Salaire moyen 5 meilleures années (SMF5)</span>
+                  <div class="input-with-unit">
+                    <input type="number" id="rregopSalaire" value="100000" min="0" step="1000">
+                    <span class="unit">$/an</span>
+                  </div>
+                </label>
+                <label class="ret-label">
+                  <span class="label-text">Années de service pour le calcul (max 40)</span>
+                  <div class="input-with-unit">
+                    <input type="number" id="rregopAnnees" value="20" min="1" max="40" step="0.5">
+                    <span class="unit">ans</span>
+                  </div>
+                </label>
+                <label class="ret-label">
+                  <span class="label-text">MGA moyen (5 dernières années)</span>
+                  <div class="input-with-unit">
+                    <input type="number" id="rregopMGA" value="71300" min="0" step="500">
+                    <span class="unit">$/an</span>
+                  </div>
+                </label>
+                <label class="ret-label">
+                  <span class="label-text">Indexation annuelle (TAIR)</span>
+                  <div class="input-with-unit">
+                    <input type="number" id="pensionIndex" value="2.0" min="0" max="10" step="0.1">
+                    <span class="unit">%</span>
+                  </div>
+                </label>
+                <div id="rregopInfo" style="margin-top:12px; padding:10px; background:color-mix(in srgb, var(--pension) 10%, transparent); border-left: 2px solid var(--pension); font-size:11px; line-height:1.7; color:var(--text);"></div>
+              </div>
+
+              <div id="fieldsPension" style="display:none;">
+                <label class="ret-label">
+                  <span class="label-text">Âge de début</span>
+                  <select id="pensionSimpleAge">
+                    <option value="50">50 ans</option><option value="51">51 ans</option><option value="52">52 ans</option>
+                    <option value="53">53 ans</option><option value="54">54 ans</option><option value="55" selected>55 ans</option>
+                    <option value="56">56 ans</option><option value="57">57 ans</option><option value="58">58 ans</option>
+                    <option value="59">59 ans</option><option value="60">60 ans</option><option value="61">61 ans</option>
+                    <option value="62">62 ans</option><option value="63">63 ans</option><option value="64">64 ans</option>
+                    <option value="65">65 ans</option>
+                  </select>
+                </label>
+                <label class="ret-label">
+                  <span class="label-text">Montant annuel avant 65 ans</span>
+                  <div class="input-with-unit">
+                    <input type="number" id="pensionSimpleAmount" value="22000" min="0" step="500">
+                    <span class="unit">$/an</span>
+                  </div>
+                </label>
+                <label class="ret-label">
+                  <span class="label-text">Montant annuel à partir de 65 ans</span>
+                  <div class="input-with-unit">
+                    <input type="number" id="pensionSimpleAmount65" value="22000" min="0" step="500">
+                    <span class="unit">$/an</span>
+                  </div>
+                </label>
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+                  <span class="label-text" style="margin:0;">Indexation</span>
+                  <label class="paliers-toggle-switch">
+                    <input type="checkbox" id="pensionSimpleIndexed" checked>
+                    <span class="paliers-slider"></span>
+                  </label>
+                </div>
+                <label class="ret-label" id="pensionSimpleIndexLabel">
+                  <span class="label-text">Taux d'indexation</span>
+                  <div class="input-with-unit">
+                    <input type="number" id="pensionSimpleIndexRate" value="2.0" min="0" max="10" step="0.1">
+                    <span class="unit">%</span>
+                  </div>
+                </label>
+              </div>
+              </div><!-- /pensionFields -->
+            </div></div>
+
+          <!-- RRQ -->
+          <div class="sim-section-title" onclick="toggleSimSection(this)"><span class="sim-chevron">▼</span>RRQ — Rente du Québec</div>
+          <div class="sim-section-body"><div class="param-group rrq">
+              <div class="param-label">
+                <span><span class="ret-dot"></span>RRQ</span>
+                <label class="paliers-toggle-switch">
+                  <input type="checkbox" id="rrqEnabled" checked onchange="onRrqEnabledChange()">
+                  <span class="paliers-slider"></span>
+                </label>
+              </div>
+              <div id="rrqFields">
+              <label class="ret-label">
+                <span class="label-text">Âge de début</span>
+                <select id="rrqAge">
+                  <option value="60" selected>60 ans (réduit)</option><option value="61">61 ans</option>
+                  <option value="62">62 ans</option><option value="63">63 ans</option><option value="64">64 ans</option>
+                  <option value="65">65 ans (standard)</option><option value="66">66 ans</option>
+                  <option value="67">67 ans</option><option value="68">68 ans</option><option value="69">69 ans</option>
+                  <option value="70">70 ans (maximum)</option>
+                </select>
+              </label>
+              <label class="ret-label">
+                <span class="label-text">Montant annuel à 65 ans</span>
+                <div class="input-with-unit">
+                  <input type="number" id="rrqAmount" value="17760" min="0" step="100">
+                  <span class="unit">$/an</span>
+                </div>
+              </label>
+              <label class="ret-label">
+                <span class="label-text">Indexation annuelle (IPC)</span>
+                <div class="input-with-unit">
+                  <input type="number" id="rrqIndex" value="2.0" min="0" max="10" step="0.1">
+                  <span class="unit">%</span>
+                </div>
+              </label>
+              <div class="label-text" style="color: var(--muted); margin-top: 4px; line-height: 1.6;">
+                Note: −0.5%/mois avant 65 ans · +0.7%/mois après 65 ans
+              </div>
+              </div><!-- /rrqFields -->
+            </div></div>
+
+          <!-- PSV -->
+          <div class="sim-section-title" onclick="toggleSimSection(this)"><span class="sim-chevron">▼</span>PSV — Pension de Sécurité de Vieillesse</div>
+          <div class="sim-section-body"><div class="param-group psv">
+              <div class="param-label">
+                <span><span class="ret-dot"></span>PSV</span>
+                <label class="paliers-toggle-switch">
+                  <input type="checkbox" id="psvEnabled" checked onchange="onPsvEnabledChange()">
+                  <span class="paliers-slider"></span>
+                </label>
+              </div>
+              <div id="psvFields">
+              <label class="ret-label">
+                <span class="label-text">Âge de début</span>
+                <select id="psvAge">
+                  <option value="65" selected>65 ans (standard)</option>
+                  <option value="66">66 ans (+7.2%)</option><option value="67">67 ans (+14.4%)</option>
+                  <option value="68">68 ans (+21.6%)</option><option value="69">69 ans (+28.8%)</option>
+                  <option value="70">70 ans (+36% max)</option>
+                </select>
+              </label>
+              <label class="ret-label">
+                <span class="label-text">Montant annuel à 65 ans (2024)</span>
+                <div class="input-with-unit">
+                  <input type="number" id="psvAmount" value="8907.72" min="0" step="100">
+                  <span class="unit">$/an</span>
+                </div>
+              </label>
+              <label class="ret-label">
+                <span class="label-text">Indexation annuelle (IPC)</span>
+                <div class="input-with-unit">
+                  <input type="number" id="psvIndex" value="2.0" min="0" max="10" step="0.1">
+                  <span class="unit">%</span>
+                </div>
+              </label>
+              <div class="label-text" style="color: var(--muted); margin-top: 4px; line-height: 1.6;">
+                Note: +0.6%/mois de report après 65 ans · <span style="color:var(--green);font-weight:500;">+10% automatique à 75 ans</span>
+              </div>
+              </div><!-- /psvFields -->
+            </div></div>
+
+        </div><!-- /ret-sidebar -->
+
+        <!-- MAIN CONTENT -->
+        <div class="ret-main">
+
+          <!-- STATS CARDS -->
+          <div id="retStatsRow" class="ret-stats-cards" style="display:none;"></div>
+
+          <!-- CHART -->
+          <div class="chart-container">
+            <div class="chart-header">
+              <div>
+                <div class="chart-title">Revenus de retraite par année</div>
+                <div class="ret-legend" id="legend" style="margin-top: 8px;"></div>
+              </div>
+              <div class="view-toggle">
+                <button class="view-btn active" id="btnAnnuel" onclick="setAmountMode('annuel')">Annuel</button>
+                <button class="view-btn" id="btnMensuel" onclick="setAmountMode('mensuel')">Mensuel</button>
+              </div>
+            </div>
+            <div style="position:relative; height:220px;">
+              <canvas id="chart" class="ret-canvas"></canvas>
+            </div>
+          </div>
+
+          <!-- TABLE -->
+          <div class="table-container">
+            <table id="dataTable" class="ret-table">
+              <thead>
+                <tr>
+                  <th>Âge</th>
+                  <th>Année</th>
+                  <th id="thPension">RREGOP</th>
+                  <th>RRQ</th>
+                  <th>PSV</th>
+                  <th id="thPortfolio" style="display:none;">Portefeuille</th>
+                  <th id="thTotal">Total annuel</th>
+                </tr>
+              </thead>
+              <tbody id="tableBody"></tbody>
+            </table>
+          </div>
+
+        </div><!-- /ret-main -->
+      </div>
+    </div><!-- /page-retraite -->
+
+    <!-- ==================== PAGE DONNÉES HISTORIQUES ==================== -->
+    <div class="page" id="page-donnees">
+      <div style="padding:32px 40px;">
+        <div class="chart-title" style="margin-bottom:6px;">Données historiques</div>
+        <p style="font-size:12px; color:var(--muted); margin-bottom:24px; font-family:'DM Mono',monospace;">
+          Rendements annuels totaux (dividendes inclus). S&amp;P 500 &amp; Obligations US 10 ans : 1928–2024. TSX : 1956–2024.
+          Sources : Damodaran (NYU), Bloomberg.
+        </p>
+        <div class="table-container">
+          <table id="histDataTable" class="ret-table">
+            <thead>
+              <tr>
+                <th>Année</th>
+                <th>S&amp;P 500</th>
+                <th>TSX</th>
+                <th>Obl. US 10 ans</th>
+                <th>Port. 60/40</th>
+                <th>Port. 80/20</th>
+                <th>XEQT synth.</th>
+                <th>XGRO synth.</th>
+                <th>XBAL synth.</th>
+                <th>XCNS synth.</th>
+              </tr>
+            </thead>
+            <tbody id="histDataBody"></tbody>
+          </table>
+        </div>
+        <p style="font-size:11px; color:var(--muted); margin-top:14px; font-family:'DM Mono',monospace; line-height:1.7;">
+          <strong style="color:var(--text);">XEQT / XGRO / XBAL / XCNS synth.</strong> — Extrapolés à partir des composantes iShares selon les poids cibles de chaque FNB (actions mondiales + obligations). Sources : Yahoo Finance pour les vraies valeurs disponibles (XGRO &amp; XBAL depuis 2008, XEQT depuis 2020, XCNS depuis 2020). Années antérieures : extrapolation synthétique à partir de XIC/TSX, S&amp;P 500, MSCI EAFE, MSCI EM et Obl. US 10 ans. L'effet de change CAD/USD n'est pas inclus dans l'extrapolation.
+        </p>
+      </div>
+    </div>
+
+  </div><!-- /page-content -->
+</div><!-- /app-shell -->
+
+<!-- ===================== SCRIPTS ===================== -->
+<script>
+// ===================== COLLAPSIBLE SECTIONS (Simulateur) =====================
+function toggleSimSection(titleEl) {
+  titleEl.classList.toggle('collapsed');
+}
+function showPlanificateurUpdatedBadge() {
+  // Show a small badge on the Planificateur nav item to signal it was updated
+  const navBtn = document.getElementById('nav-retraite');
+  if (!navBtn) return;
+  let badge = navBtn.querySelector('.nav-update-badge');
+  if (!badge) {
+    badge = document.createElement('span');
+    badge.className = 'nav-update-badge';
+    navBtn.appendChild(badge);
+  }
+  badge.textContent = '';
+  badge.classList.add('visible');
+  // Remove badge when user visits the planificateur page
+  navBtn.addEventListener('click', () => badge.classList.remove('visible'), { once: true });
+}
+
+// ===================== SAVE / LOAD PARAMS =====================
+function collectParams() {
+  const ids = [
+    // Simulateur
+    'startAgeSimu','portfolioValue','annualWithdrawal','years',
+    'inflationCheck','inflationRate',
+    'histIndex','histMethod','fixedRate','numSims',
+    // Planificateur — Profil
+    'birthYear','retirementAge','endAge','globalIndexation',
+    // Planificateur — Pension
+    'pensionEnabled','pensionAge','rregopRenteAge','rregopSalaire',
+    'rregopAnnees','rregopMGA','pensionIndex',
+    'pensionSimpleAge','pensionSimpleAmount','pensionSimpleAmount65','pensionSimpleIndexed','pensionSimpleIndexRate',
+    // Planificateur — RRQ
+    'rrqEnabled','rrqAge','rrqAmount','rrqIndex',
+    // Planificateur — PSV
+    'psvEnabled','psvAge','psvAmount','psvIndex',
+    // Planificateur — MC link
+    'mcWithdrawalStartAge',
+  ];
+  const data = { _version: 1, fields: {}, paliers: null, pensionMode: retPensionMode, simMode };
+  ids.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    data.fields[id] = el.type === 'checkbox' ? el.checked : el.value;
+  });
+  if (paliers.length > 0) data.paliers = JSON.parse(JSON.stringify(paliers));
+  return data;
+}
+
+function saveParams() {
+  const data = collectParams();
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'planification-retraite.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function loadParams(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!data.fields) { alert('Fichier invalide.'); return; }
+
+      // Restore mode toggles first
+      if (data.pensionMode) setPensionMode(data.pensionMode);
+      if (data.simMode) setSimMode(data.simMode);
+
+      // Restore field values
+      Object.entries(data.fields).forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (el.type === 'checkbox') {
+          el.checked = val === true || val === 'true';
+        } else {
+          el.value = val;
+        }
+      });
+
+      // Restore paliers
+      if (data.paliers && data.paliers.length > 0) {
+        paliers = data.paliers;
+        renderPaliers();
+      } else {
+        const startAge = parseInt(document.getElementById('startAgeSimu').value) || 55;
+        paliers = [{ amount: 30000, fromAge: startAge }];
+        renderPaliers();
+      }
+
+      // Trigger dependent UI updates
+      onGlobalIndexationChange();
+      onPensionEnabledChange();
+      onRrqEnabledChange();
+      onPsvEnabledChange();
+      retRender();
+
+      // Reset file input so same file can be reloaded
+      event.target.value = '';
+    } catch(err) {
+      alert('Erreur lors du chargement : ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ===================== NAV BOTTOM BUTTON TOOLTIPS =====================
+(function() {
+  const tt = document.getElementById('nav-tooltip');
+  document.querySelectorAll('.nav-bottom-btn').forEach(btn => {
+    btn.addEventListener('mouseenter', () => {
+      const text = btn.getAttribute('data-tooltip');
+      if (!text) return;
+      tt.textContent = text;
+      tt.classList.add('visible');
+      const r = btn.getBoundingClientRect();
+      const ttW = tt.offsetWidth;
+      const ttH = tt.offsetHeight;
+      const margin = 8;
+      let left = r.left + r.width / 2 - ttW / 2;
+      // Clamp within viewport
+      left = Math.max(margin, Math.min(left, window.innerWidth - ttW - margin));
+      tt.style.left = left + 'px';
+      tt.style.top = (r.top - ttH - 8) + 'px';
+    });
+    btn.addEventListener('mouseleave', () => tt.classList.remove('visible'));
+    btn.addEventListener('click', () => tt.classList.remove('visible'));
+  });
+})();
+
+// ===================== NAVIGATION =====================
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.getElementById('nav-' + name).classList.add('active');
+}
+
+function toggleNav() {
+  const nav = document.getElementById('leftNav');
+  const content = document.querySelector('.page-content');
+  const btn = nav.querySelector('.nav-toggle-btn .nav-toggle-label');
+  const collapsed = nav.classList.toggle('collapsed');
+  content.classList.toggle('nav-collapsed', collapsed);
+  document.body.classList.toggle('nav-collapsed', collapsed);
+  btn.textContent = collapsed ? 'Agrandir' : 'Réduire';
+}
+
+// ===================== THEME =====================
+let isDark = false;
+
+function toggleTheme() {
+  isDark = !isDark;
+  document.documentElement.classList.toggle('dark', isDark);
+  document.getElementById('toggle-icon').textContent = isDark ? '☀️' : '🌙';
+  document.getElementById('toggle-label').textContent = isDark ? 'Clair' : 'Sombre';
+  if (window._lastSimData) renderResults(window._lastSimData);
+  if (window._retChartInstance) retRender();
+}
+
+function getThemeColors() {
+  return isDark
+    ? { tooltip: '#111827', tooltipBorder: '#1e2d45', tooltipTitle: '#94a3b8', tooltipBody: '#e2e8f0', grid: 'rgba(30,45,69,0.6)', tick: '#475569' }
+    : { tooltip: '#ffffff', tooltipBorder: '#d1dce8', tooltipTitle: '#64748b', tooltipBody: '#0f172a', grid: 'rgba(209,220,232,0.8)', tick: '#94a3b8' };
+}
+
+// ===================== TOOLTIPS (Simulateur) =====================
+const tipBox = document.getElementById('tooltip-box');
+const PAD = 10;
+
+document.addEventListener('mouseover', e => {
+  const el = e.target.closest('.tip');
+  if (!el) return;
+  tipBox.innerHTML = el.dataset.tip;
+  tipBox.classList.add('visible');
+  positionTip(e);
+});
+
+document.addEventListener('mousemove', e => {
+  if (!tipBox.classList.contains('visible')) return;
+  positionTip(e);
+});
+
+document.addEventListener('mouseout', e => {
+  if (e.target.closest('.tip')) tipBox.classList.remove('visible');
+});
+
+function positionTip(e) {
+  const W = window.innerWidth, H = window.innerHeight;
+  const bw = 230, bh = tipBox.offsetHeight || 80;
+  let x = e.clientX + 14;
+  let y = e.clientY - bh - 10;
+  if (x + bw + PAD > W) x = e.clientX - bw - 14;
+  if (x < PAD) x = PAD;
+  if (y < PAD) y = e.clientY + 20;
+  if (y + bh + PAD > H) y = H - bh - PAD;
+  tipBox.style.left = x + 'px';
+  tipBox.style.top  = y + 'px';
+}
+
+document.getElementById('inflationCheck').addEventListener('change', function() {
+  document.getElementById('inflationRate').disabled = !this.checked;
+  document.getElementById('inflationRate').style.opacity = this.checked ? '1' : '0.4';
+});
+
+// ===================== MONTE CARLO LOGIC =====================
+let chartMain = null;
+let chartDist = null;
+
+function mcFmt(val, decimals = 0) {
+  if (Math.abs(val) >= 1e9) return (val / 1e9).toFixed(1) + ' G$';
+  if (Math.abs(val) >= 1e6) return (val / 1e6).toFixed(2) + ' M$';
+  return val.toLocaleString('fr-CA', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + ' $';
+}
+
+function fmtPct(val) { return val.toFixed(1) + ' %'; }
+
+function percentile(arr, p) {
+  const sorted = [...arr].sort((a, b) => a - b);
+  const idx = (p / 100) * (sorted.length - 1);
+  const lo = Math.floor(idx), hi = Math.ceil(idx);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
+}
+
+function runSimulation() {
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true;
+  btn.textContent = 'Calcul en cours…';
+  setTimeout(() => {
+    try { simulate(); } finally {
+      btn.disabled = false;
+      btn.textContent = 'Lancer la simulation';
+    }
+  }, 50);
+}
+
+const HIST_SP500 = [43.81,-8.3,-25.12,-43.84,-8.64,49.98,-1.19,46.74,31.94,-35.34,31.12,-0.41,-10.67,-12.77,19.17,25.06,19.03,35.82,-8.07,5.2,5.7,18.3,30.81,23.68,18.15,-1.21,52.56,31.56,6.56,-10.96,43.72,11.96,0.34,26.89,-8.73,22.8,16.48,12.45,-10.06,23.98,11.06,-8.5,3.99,14.31,18.98,-14.66,-26.47,37.23,23.93,-7.16,6.57,18.61,32.42,-4.91,21.41,22.51,6.27,32.16,18.47,5.23,16.81,31.49,-3.17,30.55,7.67,9.99,1.31,37.58,22.96,33.36,28.58,21.04,-9.11,-11.89,-22.1,28.68,10.88,4.91,15.79,5.62,-37.0,26.46,15.06,2.11,16.0,32.39,13.69,1.38,11.96,21.83,-4.38,31.49,18.4,28.71,-18.11,26.29,23.31].map(v => v/100);
+const HIST_TSX = [13.3,-20.6,31.8,4.6,1.8,32.8,-7.1,15.6,25.4,6.7,-7.1,18.1,22.5,-0.8,-3.6,8.01,27.38,-0.28,-25.93,18.48,11.02,10.48,29.72,44.77,30.13,-10.25,5.54,35.49,-2.39,25.07,8.95,5.88,11.08,21.37,-14.8,12.02,-1.43,32.55,-0.18,14.53,28.35,14.98,-1.58,29.72,7.41,-12.57,-12.44,26.72,14.48,24.13,17.26,9.83,-33.0,35.05,17.61,-8.71,7.19,12.99,10.55,-8.32,21.08,9.1,-8.89,22.88,5.6,21.74,-5.84,11.82,18.02].map(v => v/100);
+const HIST_BONDS = [0.84,4.2,4.54,-2.56,8.79,1.86,7.96,4.47,5.33,0.23,5.53,4.42,5.4,-2.02,2.29,2.49,2.58,3.8,3.13,0.92,1.95,4.66,0.06,-0.3,2.27,0.14,7.19,-1.29,-5.59,7.46,-6.09,-2.26,13.78,0.97,6.89,1.21,3.51,0.71,3.65,-9.18,-0.26,-8.05,16.75,9.79,2.82,3.66,1.99,3.61,16.75,-0.69,-1.18,0.67,-2.99,8.2,32.81,3.2,13.73,25.71,24.28,-4.96,8.22,17.69,6.24,18.11,8.05,14.21,-7.77,23.48,1.43,9.94,14.92,-8.25,16.66,5.57,15.12,0.38,4.49,2.87,1.96,10.21,20.1,-11.12,8.46,16.04,2.97,-9.1,10.75,1.28,0.69,2.8,-0.02,9.64,11.33,-4.42,-17.83,3.88,-1.64].map(v => v/100);
+const HIST_P6040 = HIST_SP500.map((r, i) => 0.6*r + 0.4*(HIST_BONDS[i] !== undefined ? HIST_BONDS[i] : 0.03));
+const HIST_P8020 = HIST_SP500.map((r, i) => 0.8*r + 0.2*(HIST_BONDS[i] !== undefined ? HIST_BONDS[i] : 0.03));
+// XEQT synthétique 1988–2024. Vraies valeurs 2020–2024 (Yahoo Finance). Avant : extrapolation composantes.
+const HIST_XEQT = [19.31,25.19,-11.80,22.42,0.48,25.18,2.08,22.36,19.16,17.96,15.38,27.23,-7.10,-13.95,-17.04,32.04,14.97,13.78,19.69,9.94,-38.32,32.82,14.06,-5.49,14.05,22.81,7.28,-2.64,11.55,20.00,-8.50,26.01,11.85,19.69,-11.01,17.28,24.39].map(v => v/100);
+// XGRO synthétique 1988–2024 — 80% actions / 20% obligations. Vraies valeurs XGRO.TO 2008–2024 (Yahoo Finance).
+const HIST_XGRO = [17.10,23.69,-8.19,21.56,1.99,22.98,0.11,22.58,15.61,16.36,15.29,20.14,-2.35,-10.04,-10.61,25.71,12.87,11.60,16.14,10.00,-36.52,29.22,8.60,-4.93,10.20,14.45,8.62,2.94,7.45,11.66,-6.45,18.05,11.58,15.26,-11.06,15.07,20.18].map(v => v/100);
+// XBAL synthétique 1988–2024 — 60% actions / 40% obligations. Vraies valeurs XBAL.TO 2008–2024 (Yahoo Finance).
+const HIST_XBAL = [14.88,22.19,-4.58,20.70,3.51,20.79,-1.86,22.81,12.07,14.75,15.20,13.04,2.41,-6.14,-4.18,19.38,10.78,9.41,12.60,10.05,-17.71,25.68,8.24,3.71,8.01,5.91,9.03,-1.36,9.16,5.54,-2.73,15.34,10.73,11.04,-11.17,13.05,15.81].map(v => v/100);
+// XCNS synthétique 1988–2024 — 40% actions / 60% obligations. Vraies valeurs XCNS.TO 2020–2024 (Yahoo Finance).
+const HIST_XCNS = [12.66,20.69,-0.98,19.83,5.02,18.60,-3.83,23.03,8.52,13.15,15.10,5.94,7.16,-2.24,2.26,13.04,8.68,7.23,9.05,10.10,-3.27,6.46,10.70,7.43,7.40,3.67,9.36,-0.29,5.04,9.68,-3.41,16.19,10.28,6.57,-11.26,10.67,11.73].map(v => v/100);
+const HIST_DATA = { sp500: HIST_SP500, tsx: HIST_TSX, p6040: HIST_P6040, p8020: HIST_P8020, xeqt: HIST_XEQT, xgro: HIST_XGRO, xbal: HIST_XBAL, xcns: HIST_XCNS };
+
+function getHistReturns() { return HIST_DATA[document.getElementById('histIndex').value]; }
+
+function sampleHistReturn(returns, method, blockState) {
+  let idx;
+  if (method === 'bootstrap') {
+    idx = Math.floor(Math.random() * returns.length);
+  } else {
+    const blockSize = method === 'block10' ? 10 : method === 'block7' ? 7 : 5;
+    if (blockState.remaining === 0) {
+      blockState.start = Math.floor(Math.random() * (returns.length - blockSize));
+      blockState.pos = 0;
+      blockState.remaining = blockSize;
+    }
+    idx = blockState.start + blockState.pos;
+    blockState.pos++; blockState.remaining--;
+  }
+  return { r: returns[idx], histIdx: idx };
+}
+
+
+
+// ===================== PALIERS DE RETRAIT =====================
+let paliers = []; // Array of { amount, fromAge }
+
+function togglePaliers() {
+  const enabled = document.getElementById('paliersEnabled').checked;
+  document.getElementById('paliersSection').style.display = enabled ? 'block' : 'none';
+  if (enabled && paliers.length === 0) {
+    const startAge = parseInt(document.getElementById('startAgeSimu').value) || 55;
+    const baseW = parseFloat(document.getElementById('annualWithdrawal').value) || 20000;
+    paliers = [
+      { amount: baseW, fromAge: startAge },
+      { amount: 20000, fromAge: 60 }
+    ];
+    renderPaliers();
+  }
+}
+
+function addPalier() {
+  const startAge = parseInt(document.getElementById('startAgeSimu').value) || 55;
+  const lastAge = paliers.length > 0 ? paliers[paliers.length - 1].fromAge + 5 : startAge;
+  paliers.push({ amount: 20000, fromAge: Math.min(lastAge, 90) });
+  renderPaliers();
+}
+
+function removePalier(idx) {
+  paliers.splice(idx, 1);
+  renderPaliers();
+}
+
+function renderPaliers() {
+  const container = document.getElementById('paliersList');
+  if (!container) return;
+  const startAge = parseInt(document.getElementById('startAgeSimu').value) || 55;
+  // Sort by fromAge ascending
+  paliers.sort((a, b) => a.fromAge - b.fromAge);
+  // First palier always anchored to startAge
+  if (paliers.length > 0) paliers[0].fromAge = startAge;
+  // Ensure no subsequent palier has a fromAge <= startAge
+  for (let i = 1; i < paliers.length; i++) {
+    if (paliers[i].fromAge <= paliers[i - 1].fromAge) {
+      paliers[i].fromAge = paliers[i - 1].fromAge + 1;
+    }
+  }
+
+  container.innerHTML = paliers.map((p, i) => {
+    const isFirst = i === 0;
+    const nextAge = paliers[i + 1] ? paliers[i + 1].fromAge - 1 : '…';
+    const ageLabel = isFirst
+      ? `De ${startAge} à ${paliers[1] ? paliers[1].fromAge - 1 : '…'} ans`
+      : i === paliers.length - 1
+        ? `À partir de ${p.fromAge} ans`
+        : `De ${p.fromAge} à ${paliers[i + 1].fromAge - 1} ans`;
+    return `
+      <div class="palier-row">
+        <div class="palier-label">Palier ${i + 1} — ${ageLabel}</div>
+        <div class="palier-input-wrap">
+          <input type="number" value="${p.amount}" min="0" step="500"
+            onchange="paliers[${i}].amount=parseFloat(this.value)||0; renderPaliers();"
+            placeholder="Montant">
+          <span class="pu">$/an</span>
+        </div>
+        <div class="palier-input-wrap" ${isFirst ? 'style="opacity:0.4;pointer-events:none"' : ''}>
+          <input type="number" value="${p.fromAge}" min="${startAge}" max="99" step="1"
+            onchange="paliers[${i}].fromAge=parseInt(this.value)||${p.fromAge}; renderPaliers();"
+            placeholder="Âge">
+          <span class="pu">ans</span>
+        </div>
+        ${isFirst
+          ? '<div style="width:22px"></div>'
+          : `<button class="palier-del-btn" onclick="removePalier(${i})" title="Supprimer">×</button>`
+        }
+      </div>
+      ${i < paliers.length - 1 ? '<div class="palier-divider"></div>' : ''}
+    `;
+  }).join('');
+}
+
+function getPaliersEnabled() {
+  return true; // Paliers always active
+}
+
+function getWithdrawalForYear(y, W0, inflAdj, inflRate) {
+  if (!getPaliersEnabled() || paliers.length === 0) {
+    return inflAdj ? W0 * Math.pow(1 + inflRate, y - 1) : W0;
+  }
+  const startAge = parseInt(document.getElementById('startAgeSimu').value) || 55;
+  const currentAge = startAge + (y - 1);
+  // Find applicable palier (last one where fromAge <= currentAge)
+  let applicable = paliers[0];
+  for (const p of paliers) {
+    if (currentAge >= p.fromAge) applicable = p;
+    else break;
+  }
+  const baseAmount = applicable ? applicable.amount : W0;
+  // Apply inflation relative to the palier's fromAge start
+  if (inflAdj && applicable) {
+    const palierStartYear = Math.max(1, applicable.fromAge - startAge + 1);
+    const yearsInPalier = y - palierStartYear;
+    return baseAmount * Math.pow(1 + inflRate, Math.max(0, yearsInPalier));
+  }
+  return baseAmount;
+}
+
+let simMode = 'historique';
+
+function setSimMode(mode) {
+  simMode = mode;
+  document.getElementById('btn-historique').classList.toggle('active', mode === 'historique');
+  document.getElementById('btn-fixe').classList.toggle('active', mode === 'fixe');
+  document.getElementById('opts-historique').style.display = mode === 'historique' ? 'block' : 'none';
+  document.getElementById('opts-fixe').style.display = mode === 'fixe' ? 'block' : 'none';
+  document.getElementById('numSimsField').style.display = mode === 'fixe' ? 'none' : 'block';
+}
+
+function simulate() {
+  const P0 = parseFloat(document.getElementById('portfolioValue').value);
+  const W0 = parseFloat(document.getElementById('annualWithdrawal').value);
+  const inflAdj = document.getElementById('inflationCheck').checked;
+  const inflRate = inflAdj ? parseFloat(document.getElementById('inflationRate').value) / 100 : 0;
+  const years = parseInt(document.getElementById('years').value);
+  const N = parseInt(document.getElementById('numSims').value);
+  const isFixed = simMode === 'fixe';
+  const fixedRate = isFixed ? parseFloat(document.getElementById('fixedRate').value) / 100 : null;
+  const histReturns = isFixed ? null : getHistReturns();
+  const histMethod = isFixed ? null : document.getElementById('histMethod').value;
+  const usePaliers = getPaliersEnabled();
+  const startAgeSimu = parseInt(document.getElementById('startAgeSimu').value) || 55;
+
+  const histStartYear = isFixed ? null : (() => {
+    const key = document.getElementById('histIndex').value;
+    const starts = { sp500:1928, tsx:1956, p6040:1928, p8020:1928, xeqt:1988, xgro:1988, xbal:1988, xcns:1988 };
+    return starts[key] || 1928;
+  })();
+
+  if (P0 <= 0 || years < 1) { alert('Veuillez entrer des valeurs valides.'); return; }
+
+  function nextReturn(blockState) {
+    if (isFixed) return { r: 1 + fixedRate, histIdx: null };
+    const { r, histIdx } = sampleHistReturn(histReturns, histMethod, blockState);
+    return { r: 1 + r, histIdx };
+  }
+
+  const allPaths = [], allDetailedPaths = [], finalValues = [];
+  let ruinCount = 0;
+
+  for (let i = 0; i < N; i++) {
+    let val = P0;
+    const path = [val], detailed = [];
+    let ruined = false;
+    const blockState = { remaining: 0, start: 0, pos: 0 };
+
+    for (let y = 1; y <= years; y++) {
+      const withdrawal = getWithdrawalForYear(y, W0, inflAdj, inflRate);
+      if (val <= 0) { path.push(0); detailed.push({ year:y, startVal:0, returnRate:0, returnAmt:0, afterReturn:0, withdrawal:0, endVal:0, ruined:true, histYear:null }); if (!ruined) ruined = true; continue; }
+      const startVal = val;
+      val = val - withdrawal;
+      if (val < 0) { val = 0; if (!ruined) ruined = true; }
+      const afterWithdrawal = val;
+      const { r, histIdx } = nextReturn(blockState);
+      const returnAmt = afterWithdrawal*(r-1);
+      const returnRate = r-1;
+      val = afterWithdrawal * r;
+      const histYear = histIdx !== null && histStartYear !== null ? histStartYear + histIdx : null;
+      detailed.push({ year:y, startVal, withdrawal, afterWithdrawal, returnRate, returnAmt, endVal:val, ruined:false, histYear });
+      path.push(val);
+    }
+
+    if (ruined) ruinCount++;
+    allPaths.push(path);
+    allDetailedPaths.push(detailed);
+    finalValues.push(path[years]);
+  }
+
+  const survivePct = ((N - ruinCount) / N) * 100;
+  const finalMedian = percentile(finalValues, 50);
+  const finalP10 = percentile(finalValues, 10);
+  const finalP90 = percentile(finalValues, 90);
+  const finalMean = finalValues.reduce((a,b) => a+b, 0) / N;
+
+  const bands = { p5:[], p10:[], p25:[], p50:[], p75:[], p90:[], p95:[] };
+  const labels = [];
+
+  for (let y = 0; y <= years; y++) {
+    labels.push(startAgeSimu ? `${startAgeSimu + y} ans` : 'An ' + y);
+    const slice = allPaths.map(p => p[y]);
+    bands.p5.push(percentile(slice,5)); bands.p10.push(percentile(slice,10));
+    bands.p25.push(percentile(slice,25)); bands.p50.push(percentile(slice,50));
+    bands.p75.push(percentile(slice,75)); bands.p90.push(percentile(slice,90));
+    bands.p95.push(percentile(slice,95));
+  }
+
+  const sampledPaths = [];
+  for (let i = 0; i < Math.min(80,N); i++) sampledPaths.push(allPaths[Math.floor(Math.random()*N)]);
+
+  const sortedByFinal = allPaths.map((path,i) => ({ path, detail:allDetailedPaths[i], finalVal:path[years] })).sort((a,b) => a.finalVal-b.finalVal);
+  const worstEntry = sortedByFinal[0];
+  const bestEntry = sortedByFinal[sortedByFinal.length-1];
+  const middlePool = sortedByFinal.slice(1, sortedByFinal.length-1);
+  const usedMid = new Set(), middleEntries = [];
+  while (middleEntries.length < 8 && middleEntries.length < middlePool.length) {
+    const idx = Math.floor(Math.random()*middlePool.length);
+    if (!usedMid.has(idx)) { usedMid.add(idx); middleEntries.push(middlePool[idx]); }
+  }
+  const scenarioEntries = [worstEntry, ...middleEntries, bestEntry];
+  const scenarioPaths = scenarioEntries.map(e => e.path);
+  const scenarioDetails = scenarioEntries.map(e => e.detail);
+
+  const idxEl = document.getElementById('histIndex');
+  const methodLabel = histMethod==='bootstrap' ? 'Bootstrap' : histMethod==='block7' ? 'Séquences 7 ans' : histMethod==='block10' ? 'Séquences 10 ans' : 'Séquences 5 ans';
+  const modeLabel = isFixed ? `Taux fixe · ${(fixedRate*100).toFixed(1)} %` : `Historique · ${idxEl.options[idxEl.selectedIndex].text.split(' ')[0]} · ${methodLabel}`;
+
+  renderResults({ labels, bands, sampledPaths, scenarioPaths, scenarioDetails, finalValues, survivePct, finalMedian, finalP10, finalP90, finalMean, N, years, P0, W0, inflAdj, inflRate, modeLabel, isFixed, startAgeSimu, usePaliers, paliersSnapshot: usePaliers ? JSON.parse(JSON.stringify(paliers)) : null });
+}
+
+function renderResults(data) {
+  window._lastSimData = data;
+  // Always refresh MC link state and planificateur when a new simulation runs
+  updateMcLinkState();
+  const useMcChecked = document.getElementById('useMcData') && document.getElementById('useMcData').checked;
+  if (useMcChecked) {
+    retRender();
+    showPlanificateurUpdatedBadge();
+  }
+  const { labels, bands, sampledPaths, scenarioPaths, scenarioDetails, finalValues, survivePct, finalMedian, finalP10, finalP90, finalMean, N, years, P0, modeLabel, isFixed, startAgeSimu: simStartAge } = data;
+  const ageFmt = y => simStartAge ? `${simStartAge + y - 1} ans` : `An ${y}`;
+  const tc = getThemeColors();
+  const area = document.getElementById('resultsArea');
+  area.innerHTML = '';
+
+  const statsHTML = isFixed ? '' : `
+    <div class="stats-grid fade-in">
+      <div class="stat-card">
+        <div class="stat-label">Probabilité de survie</div>
+        <div class="stat-value ${survivePct>=80?'green':survivePct>=60?'gold':'red'}">${fmtPct(survivePct)}</div>
+        <div class="prob-bar-wrap"><div class="prob-bar-track"><div class="prob-bar-fill" style="width:${survivePct}%"></div></div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Scénario pessimiste</div>
+        <div class="stat-value ${finalP10<=0?'red':'gold'}">${finalP10<=0?'Épuisé':mcFmt(finalP10)}</div>
+        <div class="stat-sub">Percentile 10</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Valeur médiane finale</div>
+        <div class="stat-value blue">${mcFmt(finalMedian)}</div>
+        <div class="stat-sub">Percentile 50</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Scénario optimiste</div>
+        <div class="stat-value green">${mcFmt(finalP90)}</div>
+        <div class="stat-sub">Percentile 90</div>
+      </div>
+    </div>`;
+
+  const pcts = [5,10,25,50,75,90,95];
+  const pctColors = ['#ef4444','#f97316','#f59e0b','#3b82f6','#10b981','#06b6d4','#818cf8'];
+  const pctRowsHTML = pcts.map((p,i) => {
+    const val = percentile(finalValues, p);
+    const label = p===50?'Médian':p<50?'Pessimiste':'Optimiste';
+    return `<tr><td><span class="pct-badge" style="background:${pctColors[i]}"></span>P${p}</td><td style="color:${pctColors[i]};font-size:0.72rem">${label}</td><td style="color:${val<=0?'#ef4444':pctColors[i]}">${val<=0?'Épuisé':mcFmt(val)}</td></tr>`;
+  }).join('');
+
+  const mainChartHTML = `
+    <div class="panel fade-in chart-panel">
+      <div class="panel-header">
+        <div class="icon">📈</div>
+        <h2>Trajectoires du portefeuille</h2>
+        ${isFixed ? '' : `<div class="pct-popover-wrap">
+          <button class="pct-popover-btn" onclick="togglePctPopover(event)" title="Tableau des percentiles">📋</button>
+          <div class="pct-popover" id="pctPopover">
+            <div class="pct-popover-title">Tableau des percentiles</div>
+            <table class="pct-table"><thead><tr><th>Percentile</th><th>Scénario</th><th>Valeur finale</th></tr></thead><tbody>${pctRowsHTML}</tbody></table>
+          </div>
+        </div>`}
+      </div>
+      <canvas id="mainChart" height="320"></canvas>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-line" style="background:#3b82f6;opacity:0.25;height:8px;border-radius:2px;"></div> Trajectoires individuelles</div>
+        <div class="legend-item"><div class="legend-line" style="background:#3b82f6"></div> Médiane (P50)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#10b981"></div> P90</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f97316"></div> P25</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div> P10</div>
+      </div>
+    </div>`;
+
+  const scenColors = ['#ef4444','#f97316','#f59e0b','#84cc16','#10b981','#06b6d4','#3b82f6','#8b5cf6','#ec4899','#10b981'];
+  let scenHTML;
+
+  if (isFixed) {
+    const detail = scenarioDetails[0];
+    const rows = detail.map(d => {
+      if (d.ruined) return `<tr class="sc-row-ruined"><td>${ageFmt(d.year)}</td><td colspan="7" style="color:var(--red);font-style:italic;text-align:center;">Portefeuille épuisé</td></tr>`;
+      const rPct = (d.returnRate*100).toFixed(2);
+      const rColor = d.returnRate>=0?'var(--green)':'var(--red)';
+      const rSign = d.returnRate>=0?'+':'';
+      return `<tr><td class="sc-year">${ageFmt(d.year)}</td><td class="sc-num">${mcFmt(d.startVal)}</td><td class="sc-num sc-withdrawal">−${mcFmt(d.withdrawal)}</td><td class="sc-num">${mcFmt(d.afterWithdrawal)}</td><td class="sc-num" style="color:${rColor}">${rSign}${rPct} %</td><td class="sc-num" style="color:var(--subtle);">—</td><td class="sc-num" style="color:${rColor}">${rSign}${mcFmt(d.returnAmt)}</td><td class="sc-num sc-end">${mcFmt(d.endVal)}</td></tr>`;
+    }).join('');
+    scenHTML = `<div class="fade-in"><div class="panel"><div class="panel-header"><div class="icon">📊</div><h2>Détail annuel — taux fixe</h2></div><div class="sc-table-wrap active"><table class="sc-table"><thead><tr><th>Âge</th><th>Valeur début</th><th>Retrait</th><th>Après retrait</th><th>Rendement %</th><th>Année réf.</th><th>Rendement $</th><th>Valeur fin</th></tr></thead><tbody>${rows}</tbody></table></div></div></div>`;
+  } else {
+    const scenLabels = ['😟 Le pire','2','3','4','5','6','7','8','9','😊 Le meilleur'];
+    const tabBtns = scenarioDetails.map((detail,i) => {
+      const isRuined = detail.some(d => d.ruined || d.endVal===0);
+      // Compute annualized return (CAGR) from individual year returns, excluding ruined years
+      const validReturns = detail.filter(d => !d.ruined);
+      let cagrStr = '';
+      if (validReturns.length > 0) {
+        const product = validReturns.reduce((acc, d) => acc * (1 + d.returnRate), 1);
+        const cagr = Math.pow(product, 1 / validReturns.length) - 1;
+        const sign = cagr >= 0 ? '+' : '';
+        cagrStr = `<span class="sc-tab-cagr">${sign}${(cagr * 100).toFixed(1)} %/an</span>`;
+      }
+      return `<button class="sc-tab ${i===0?'active':''}" onclick="switchScenTab(${i})" style="--sc-color:${scenColors[i]}"><span>${scenLabels[i]}${isRuined?' <span title="Portefeuille épuisé" style="font-size:0.75em;">💀</span>':''}</span>${cagrStr}</button>`;
+    }).join('');
+    const tables = scenarioDetails.map((detail,i) => {
+      const rows = detail.map(d => {
+        if (d.ruined) return `<tr class="sc-row-ruined"><td>${ageFmt(d.year)}</td><td colspan="7" style="color:var(--red);font-style:italic;text-align:center;">Portefeuille épuisé</td></tr>`;
+        const rPct = (d.returnRate*100).toFixed(2);
+        const rColor = d.returnRate>=0?'var(--green)':'var(--red)';
+        const rSign = d.returnRate>=0?'+':'';
+        const histYearCell = d.histYear ? `<td class="sc-num" style="color:var(--muted);">${d.histYear}</td>` : `<td class="sc-num" style="color:var(--subtle);">—</td>`;
+        return `<tr><td class="sc-year">${ageFmt(d.year)}</td><td class="sc-num">${mcFmt(d.startVal)}</td><td class="sc-num sc-withdrawal">−${mcFmt(d.withdrawal)}</td><td class="sc-num">${mcFmt(d.afterWithdrawal)}</td><td class="sc-num" style="color:${rColor}">${rSign}${rPct} %</td>${histYearCell}<td class="sc-num" style="color:${rColor}">${rSign}${mcFmt(d.returnAmt)}</td><td class="sc-num sc-end">${mcFmt(d.endVal)}</td></tr>`;
+      }).join('');
+      return `<div class="sc-table-wrap ${i===0?'active':''}" data-sc="${i}"><table class="sc-table"><thead><tr><th>Âge</th><th>Valeur début</th><th>Retrait</th><th>Après retrait</th><th>Rendement %</th><th>Année réf.</th><th>Rendement $</th><th>Valeur fin</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }).join('');
+    scenHTML = `<div class="fade-in"><div class="panel"><div class="panel-header"><div class="icon">🎲</div><h2>10 scénarios aléatoires — détail annuel</h2></div><div class="sc-tabs">${tabBtns}</div><div class="scenarios-wrap">${tables}</div></div></div>`;
+  }
+
+  area.innerHTML = statsHTML + mainChartHTML + scenHTML;
+
+  const ctx = document.getElementById('mainChart').getContext('2d');
+  if (chartMain) chartMain.destroy();
+
+  const sampleDatasets = isFixed ? [] : sampledPaths.map(path => ({ data:path, borderColor:'rgba(59,130,246,0.08)', borderWidth:1, pointRadius:0, fill:false, tension:0.3 }));
+  const bandDatasets = isFixed ? [{ data:scenarioPaths[0], borderColor:'#3b82f6', borderWidth:2.5, pointRadius:0, fill:false, tension:0.4 }] : [
+    { label:'P90', data:bands.p90, borderColor:'#10b981', borderWidth:2, borderDash:[4,3], pointRadius:0, fill:false, tension:0.4 },
+    { label:'P75', data:bands.p75, borderColor:'rgba(16,185,129,0.4)', borderWidth:1, pointRadius:0, fill:'+1', backgroundColor:'rgba(16,185,129,0.05)', tension:0.4 },
+    { label:'P50 (Médiane)', data:bands.p50, borderColor:'#3b82f6', borderWidth:2.5, pointRadius:0, fill:false, tension:0.4 },
+    { label:'P25', data:bands.p25, borderColor:'rgba(249,115,22,0.5)', borderWidth:1, pointRadius:0, fill:false, tension:0.4 },
+    { label:'P10', data:bands.p10, borderColor:'#ef4444', borderWidth:2, borderDash:[4,3], pointRadius:0, fill:false, tension:0.4 },
+  ];
+
+  chartMain = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets: [...sampleDatasets, ...bandDatasets] },
+    options: {
+      responsive: true,
+      animation: { duration: 600 },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          mode:'index', intersect:false,
+          filter: item => isFixed ? item.datasetIndex===0 : item.dataset.label!==undefined,
+          backgroundColor:tc.tooltip, borderColor:tc.tooltipBorder, borderWidth:1,
+          titleColor:tc.tooltipTitle, bodyColor:tc.tooltipBody,
+          titleFont:{family:'DM Mono',size:11}, bodyFont:{family:'DM Mono',size:12},
+          callbacks: { label: ctx => { if (isFixed) return ` Valeur : ${mcFmt(ctx.parsed.y)}`; if (!ctx.dataset.label) return null; return ` ${ctx.dataset.label}: ${mcFmt(ctx.parsed.y)}`; } }
+        }
+      },
+      scales: {
+        x: { grid:{color:tc.grid}, ticks:{color:tc.tick,font:{family:'DM Mono',size:10},maxTicksLimit:10} },
+        y: { grid:{color:tc.grid}, ticks:{color:tc.tick,font:{family:'DM Mono',size:10}, callback:v=>{ if(Math.abs(v)>=1e6) return (v/1e6).toFixed(1)+' M$'; if(Math.abs(v)>=1e3) return (v/1e3).toFixed(0)+' k$'; return v+'$'; }}, min:0, max:Math.max(...bands.p90) }
+      }
+    }
+  });
+}
+
+function switchScenTab(idx) {
+  document.querySelectorAll('.sc-tab').forEach((btn,i) => btn.classList.toggle('active', i===idx));
+  document.querySelectorAll('.sc-table-wrap').forEach(el => el.classList.toggle('active', parseInt(el.dataset.sc)===idx));
+}
+
+function togglePctPopover(e) {
+  e.stopPropagation();
+  const pop = document.getElementById('pctPopover');
+  pop.classList.toggle('open');
+}
+
+document.addEventListener('click', () => {
+  const pop = document.getElementById('pctPopover');
+  if (pop) pop.classList.remove('open');
+});
+
+// ===================== RETRAITE LOGIC =====================
+window._retChartInstance = null;
+let retPensionMode = 'rregop';
+let retAmountMode = 'annuel';
+let mcScenario = 'p50'; // p10, p50, p90, fixed
+
+function onMcLinkChange() {
+  const checked = document.getElementById('useMcData').checked;
+  const body = document.getElementById('mcLinkBody');
+  body.style.display = checked ? 'flex' : 'none';
+  updateMcLinkState();
+  retRender();
+}
+
+function updateMcLinkState() {
+  const data = window._lastSimData;
+  const noData = document.getElementById('mcLinkNoData');
+  const controls = document.getElementById('mcLinkControls');
+  const fixedBtn  = document.getElementById('mcScenFixed');
+  const worstBtn  = document.getElementById('mcScenWorst');
+  const p10Btn    = document.querySelector('.mc-scen-btn[onclick*="p10"]');
+  const p50Btn    = document.querySelector('.mc-scen-btn[onclick*="p50"]');
+  const p90Btn    = document.querySelector('.mc-scen-btn[onclick*="p90"]');
+
+  if (!data) {
+    noData.style.display = '';
+    controls.style.display = 'none';
+    return;
+  }
+  noData.style.display = 'none';
+  controls.style.display = '';
+
+  if (data.isFixed) {
+    // Mode taux fixe : une seule trajectoire — masquer Pire/P10/P50/P90, afficher Taux fixe
+    if (worstBtn) worstBtn.style.display = 'none';
+    if (p10Btn)   p10Btn.style.display   = 'none';
+    if (p50Btn)   p50Btn.style.display   = 'none';
+    if (p90Btn)   p90Btn.style.display   = 'none';
+    if (fixedBtn) fixedBtn.style.display = '';
+    if (mcScenario !== 'fixed') setMcScenario('fixed');
+    else updateMcLinkInfo();
+  } else {
+    // Mode Monte Carlo : afficher Pire/P10/P50/P90, masquer Taux fixe
+    if (worstBtn) worstBtn.style.display = '';
+    if (p10Btn)   p10Btn.style.display   = '';
+    if (p50Btn)   p50Btn.style.display   = '';
+    if (p90Btn)   p90Btn.style.display   = '';
+    if (fixedBtn) fixedBtn.style.display = 'none';
+    if (mcScenario === 'fixed') setMcScenario('p50');
+    else updateMcLinkInfo();
+  }
+}
+
+function setMcScenario(scenario) {
+  mcScenario = scenario;
+  document.querySelectorAll('.mc-scen-btn').forEach(btn => btn.classList.remove('active'));
+  // Mark the matching button active by its onclick attribute or id
+  if (scenario === 'fixed') {
+    const btn = document.getElementById('mcScenFixed');
+    if (btn) btn.classList.add('active');
+  } else if (scenario === 'worst') {
+    const btn = document.getElementById('mcScenWorst');
+    if (btn) btn.classList.add('active');
+  } else {
+    const btn = document.querySelector(`.mc-scen-btn[onclick*="${scenario}"]`);
+    if (btn) btn.classList.add('active');
+  }
+  updateMcLinkInfo();
+  retRender();
+}
+
+function getMcWithdrawal(year) {
+  // year = 0-based index from startAge (mcWithdrawalStartAge)
+  const data = window._lastSimData;
+  if (!data) return 0;
+  const { W0, inflAdj, inflRate, usePaliers, paliersSnapshot, startAgeSimu } = data;
+
+  if (usePaliers && paliersSnapshot && paliersSnapshot.length > 0) {
+    const mcStartAge = parseInt(document.getElementById('mcWithdrawalStartAge').value) || 55;
+    const currentAge = mcStartAge + year;
+    // Find applicable palier
+    let applicable = paliersSnapshot[0];
+    for (const p of paliersSnapshot) {
+      if (currentAge >= p.fromAge) applicable = p;
+      else break;
+    }
+    const base = applicable ? applicable.amount : (W0 || 0);
+    if (inflAdj && applicable) {
+      const palierStartYear = Math.max(0, applicable.fromAge - mcStartAge);
+      return base * Math.pow(1 + inflRate, Math.max(0, year - palierStartYear));
+    }
+    return base;
+  }
+
+  // Default: W0 with optional inflation
+  const w = inflAdj ? W0 * Math.pow(1 + inflRate, year) : W0;
+  return w;
+}
+
+function getMcAnnualWithdrawal() {
+  const data = window._lastSimData;
+  if (!data) return 0;
+  const { W0, inflAdj, inflRate, isFixed } = data;
+  // Return the base annual withdrawal (year 0)
+  return W0 || 0;
+}
+
+function updateMcLinkInfo() {
+  const data = window._lastSimData;
+  const el = document.getElementById('mcLinkInfo');
+  if (!el || !data) return;
+  const w = data.W0 || 0;
+  const inflAdj = data.inflAdj;
+  const inflRate = data.inflRate;
+  const mcStartAge = document.getElementById('mcWithdrawalStartAge') ? (parseInt(document.getElementById('mcWithdrawalStartAge').value)||65) : 65;
+  const label = mcScenario === 'fixed'  ? 'Taux fixe (Simulateur)'
+    : mcScenario === 'worst' ? 'Simulateur — Le pire scénario'
+    : mcScenario === 'p10'   ? 'Simulateur — P10 (pessimiste)'
+    : mcScenario === 'p90'   ? 'Simulateur — P90 (optimiste)'
+    : 'Simulateur — P50 (médiane)';
+  let retraitLine = '';
+  if (data.usePaliers && data.paliersSnapshot && data.paliersSnapshot.length > 0) {
+    const palierDesc = data.paliersSnapshot.map((p, i) => {
+      const next = data.paliersSnapshot[i + 1];
+      const range = i === 0 ? `avant ${next ? next.fromAge : '…'} ans` : (next ? `${p.fromAge}–${next.fromAge - 1} ans` : `${p.fromAge}+ ans`);
+      return `${retFmt(p.amount)}/an (${range})`;
+    }).join(' · ');
+    retraitLine = `Paliers : ${palierDesc}`;
+  } else {
+    retraitLine = `Retrait de base : ${retFmt(w)}/an${inflAdj ? ` · indexé ${(inflRate*100).toFixed(1)}%/an` : ''}`;
+  }
+  el.innerHTML = `<strong>${label}</strong><br>${retraitLine}<br>Début des retraits : <strong>${mcStartAge} ans</strong>`;
+}
+
+function setAmountMode(mode) {
+  retAmountMode = mode;
+  document.getElementById('btnAnnuel').classList.toggle('active', mode==='annuel');
+  document.getElementById('btnMensuel').classList.toggle('active', mode==='mensuel');
+  retRender();
+}
+
+function setPensionMode(mode) {
+  retPensionMode = mode;
+  document.getElementById('btnRREGOP').classList.toggle('active', mode==='rregop');
+  document.getElementById('btnPension').classList.toggle('active', mode==='pension');
+  document.getElementById('fieldsRREGOP').style.display = mode==='rregop' ? '' : 'none';
+  document.getElementById('fieldsPension').style.display = mode==='pension' ? '' : 'none';
+  retRender();
+}
+
+function retFmt(n) { return n.toLocaleString('fr-CA', { style:'currency', currency:'CAD', maximumFractionDigits:0 }); }
+function retFmtK(n) { if (n>=1000) return (n/1000).toFixed(1)+'k'; return Math.round(n).toString(); }
+
+function calcRRQFactor(startAge) {
+  if (startAge < 65) return 1 - 0.005*(65-startAge)*12;
+  if (startAge > 65) return 1 + 0.007*(startAge-65)*12;
+  return 1;
+}
+
+function calcPSVFactor(startAge) {
+  if (startAge <= 65) return 1;
+  return 1 + 0.006*(startAge-65)*12;
+}
+
+function calcRREGOPPenalty(renteAge, anneesService) {
+  if (renteAge>=61 || (renteAge>=60 && (renteAge+anneesService)>=90) || anneesService>=35) {
+    return { factor:1, penaltyPct:0, moisAnticipation:0, critereAtteint:'Aucune pénalité' };
+  }
+  const moisJusqu61 = Math.max(0,(61-renteAge)*12);
+  const critere2Age = Math.max(60,90-anneesService);
+  const moisJusqu90 = renteAge>=critere2Age ? 0 : Math.max(0,(critere2Age-renteAge)*12);
+  const candidates = [moisJusqu61];
+  if (critere2Age>=60) candidates.push(moisJusqu90);
+  const moisAnticipation = Math.min(...candidates);
+  const penaltyPct = moisAnticipation*0.005;
+  const factor = Math.max(0,1-penaltyPct);
+  let critereAtteint = `61 ans (${moisJusqu61} mois d'anticipation)`;
+  if (moisAnticipation===moisJusqu90 && moisJusqu90<moisJusqu61) critereAtteint = `Facteur 90 (${moisJusqu90} mois d'anticipation)`;
+  return { factor, penaltyPct, moisAnticipation, critereAtteint };
+}
+
+function onPensionEnabledChange() {
+  const enabled = document.getElementById('pensionEnabled').checked;
+  const fields = document.getElementById('pensionFields');
+  if (fields) {
+    fields.style.opacity = enabled ? '1' : '0.4';
+    fields.style.pointerEvents = enabled ? '' : 'none';
+  }
+  retRender();
+}
+
+function onRrqEnabledChange() {
+  const enabled = document.getElementById('rrqEnabled').checked;
+  const fields = document.getElementById('rrqFields');
+  if (fields) {
+    fields.style.opacity = enabled ? '1' : '0.4';
+    fields.style.pointerEvents = enabled ? '' : 'none';
+  }
+  retRender();
+}
+
+function onPsvEnabledChange() {
+  const enabled = document.getElementById('psvEnabled').checked;
+  const fields = document.getElementById('psvFields');
+  if (fields) {
+    fields.style.opacity = enabled ? '1' : '0.4';
+    fields.style.pointerEvents = enabled ? '' : 'none';
+  }
+  retRender();
+}
+
+function onGlobalIndexationChange() {
+  const enabled = document.getElementById('globalIndexation').checked;
+  // All indexation rate inputs in the planificateur
+  const indexInputs = [
+    'pensionIndex', 'pensionSimpleIndexRate', 'rrqIndex', 'psvIndex'
+  ];
+  indexInputs.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.disabled = !enabled;
+    el.closest('.ret-label, .input-with-unit, label')?.closest('.ret-label')
+      ? el.closest('.ret-label').style.opacity = enabled ? '1' : '0.4'
+      : null;
+    // Walk up to find the ret-label and dim it
+    let parent = el.parentElement;
+    while (parent && !parent.classList.contains('ret-label')) parent = parent.parentElement;
+    if (parent) parent.style.opacity = enabled ? '1' : '0.4';
+  });
+  // Also disable/enable the pensionSimpleIndexed checkbox and its label
+  const simpleIdx = document.getElementById('pensionSimpleIndexed');
+  if (simpleIdx) {
+    simpleIdx.disabled = !enabled;
+    const simpleLabel = document.getElementById('pensionSimpleIndexLabel');
+    if (simpleLabel) simpleLabel.style.opacity = enabled ? '1' : '0.4';
+    // The row with the checkbox itself
+    let parent = simpleIdx.closest('div[style*="flex"]') || simpleIdx.parentElement;
+    if (parent) parent.style.opacity = enabled ? '1' : '0.4';
+  }
+  retRender();
+}
+
+function getData() {
+  const birthYear = parseInt(document.getElementById('birthYear').value)||1971;
+  const endAge = parseInt(document.getElementById('endAge').value)||90;
+  const globalIdx = document.getElementById('globalIndexation') ? document.getElementById('globalIndexation').checked : true;
+
+  let pensionAnnual=0, pensionStartAge=55, pensionIdxEffective=0;
+  const pensionEnabled = document.getElementById('pensionEnabled') ? document.getElementById('pensionEnabled').checked : true;
+
+  if (!pensionEnabled) {
+    pensionAnnual = 0;
+    pensionStartAge = 999; // never starts
+    window._rregopCoordination = 0;
+  } else if (retPensionMode==='rregop') {
+    const pensionAge = parseInt(document.getElementById('pensionAge').value);
+    const rregopRenteAge = parseInt(document.getElementById('rregopRenteAge').value);
+    const rregopSalaire = parseFloat(document.getElementById('rregopSalaire').value)||0;
+    const rregopAnnees = Math.min(40,parseFloat(document.getElementById('rregopAnnees').value)||0);
+    const rregopMGA = parseFloat(document.getElementById('rregopMGA').value)||71300;
+    pensionIdxEffective = globalIdx ? parseFloat(document.getElementById('pensionIndex').value)/100 : 0;
+    pensionStartAge = rregopRenteAge;
+    const rregopBase = rregopAnnees*0.02*rregopSalaire;
+    const { factor, penaltyPct, moisAnticipation, critereAtteint } = calcRREGOPPenalty(rregopRenteAge, rregopAnnees);
+    pensionAnnual = rregopBase*factor;
+    const anneesCoord = Math.min(35,rregopAnnees);
+    const baseCoord = Math.min(rregopSalaire,rregopMGA);
+    const coordination = anneesCoord*0.007*baseCoord;
+    const infoEl = document.getElementById('rregopInfo');
+    if (infoEl) {
+      const gap = rregopRenteAge-pensionAge;
+      const gapLine = gap>0 ? `<strong>Période sans rente :</strong> <span style="color:var(--total)">${gap} an${gap>1?'s':''} (${pensionAge}→${rregopRenteAge} ans)</span><br>` : '';
+      const coordLine = `<strong>Coordination RRQ à 65 ans :</strong> ${anneesCoord} ans × 0,7% × ${retFmt(baseCoord)} = <span style="color:var(--total)">−${retFmt(coordination)}/an</span><br><strong>Rente après coordination :</strong> <span style="color:var(--rrq)">${retFmt(pensionAnnual-coordination)}/an</span>`;
+      if (penaltyPct>0) {
+        infoEl.innerHTML = `<strong>Rente de base :</strong> ${rregopAnnees} ans × 2% × ${retFmt(rregopSalaire)} = <strong>${retFmt(rregopBase)}</strong><br><strong>Pénalité :</strong> ${moisAnticipation} mois × 0,5% = <span style="color:var(--total)">−${(penaltyPct*100).toFixed(1)}%</span><br><strong>Critère sans pénalité :</strong> ${critereAtteint}<br>${gapLine}<strong>Rente nette :</strong> <span style="color:var(--pension)">${retFmt(pensionAnnual)}/an</span><br><hr style="border:none;border-top:1px solid var(--border);margin:6px 0;">${coordLine}`;
+      } else {
+        infoEl.innerHTML = `<strong>Rente de base :</strong> ${rregopAnnees} ans × 2% × ${retFmt(rregopSalaire)} = <strong style="color:var(--pension)">${retFmt(rregopBase)}/an</strong><br>${gapLine}<span style="color:var(--psv)">✓ Aucune pénalité</span><br><hr style="border:none;border-top:1px solid var(--border);margin:6px 0;">${coordLine}`;
+      }
+    }
+    window._rregopCoordination = coordination;
+  } else {
+    pensionStartAge = parseInt(document.getElementById('pensionSimpleAge').value);
+    pensionAnnual = parseFloat(document.getElementById('pensionSimpleAmount').value)||0;
+    const indexed = globalIdx && document.getElementById('pensionSimpleIndexed').checked;
+    pensionIdxEffective = indexed ? parseFloat(document.getElementById('pensionSimpleIndexRate').value)/100 : 0;
+    window._rregopCoordination = 0;
+  }
+  const pensionSimpleAmount65 = retPensionMode==='pension' ? (parseFloat(document.getElementById('pensionSimpleAmount65').value)||pensionAnnual) : 0;
+
+  const rrqAge = parseInt(document.getElementById('rrqAge').value);
+  const rrqAnnual65 = parseFloat(document.getElementById('rrqAmount').value)||0;
+  const rrqIdx = globalIdx ? parseFloat(document.getElementById('rrqIndex').value)/100 : 0;
+  const psvAge = parseInt(document.getElementById('psvAge').value);
+  const psvAnnual65 = parseFloat(document.getElementById('psvAmount').value)||0;
+  const psvIdx = globalIdx ? parseFloat(document.getElementById('psvIndex').value)/100 : 0;
+  const rrqEnabled = document.getElementById('rrqEnabled') ? document.getElementById('rrqEnabled').checked : true;
+  const psvEnabled = document.getElementById('psvEnabled') ? document.getElementById('psvEnabled').checked : true;
+  const rrqStartAnnual = rrqEnabled ? rrqAnnual65*calcRRQFactor(rrqAge) : 0;
+  const psvStartAnnual = psvEnabled ? psvAnnual65*calcPSVFactor(psvAge) : 0;
+  const coordination = window._rregopCoordination||0;
+  const internalStartAge = Math.min(pensionStartAge,rrqAge,psvAge);
+  const retirementAge = parseInt(document.getElementById('retirementAge').value)||55;
+  const useMcCheck = document.getElementById('useMcData') && document.getElementById('useMcData').checked && window._lastSimData;
+  const mcStartAgeVal = useMcCheck ? (parseInt(document.getElementById('mcWithdrawalStartAge').value)||55) : retirementAge;
+  // Always display from retirementAge so the table/chart always starts at retirement
+  const displayStartAge = retirementAge;
+  const startAge = displayStartAge; // used for MC yearIdx alignment
+  const rows = [];
+
+  for (let age=displayStartAge; age<=endAge; age++) {
+    const year = birthYear+age;
+    const yP = age>=pensionStartAge ? age-pensionStartAge : -1;
+    const yR = age>=rrqAge ? age-rrqAge : -1;
+    const yS = age>=psvAge ? age-psvAge : -1;
+    const coordApplied = (retPensionMode==='rregop' && age>=65) ? coordination*Math.pow(1+pensionIdxEffective,age-65) : 0;
+    // For simple pension mode, switch to the 65+ amount at age 65
+    const pensionBase = (retPensionMode==='pension' && age >= 65 && pensionSimpleAmount65 > 0) ? pensionSimpleAmount65 : pensionAnnual;
+    const pensionBrut = yP>=0 ? pensionBase*Math.pow(1+pensionIdxEffective,yP) : 0;
+    const pension = Math.max(0,pensionBrut-coordApplied);
+    const rrq = yR>=0 ? rrqStartAnnual*Math.pow(1+rrqIdx,yR) : 0;
+    const psvBase = yS>=0 ? psvStartAnnual*Math.pow(1+psvIdx,yS) : 0;
+    const psv = psvBase * (age >= 75 ? 1.10 : 1);
+    const totalAnnual = pension+rrq+psv;
+    const totalMonthly = totalAnnual/12;
+    // MC withdrawal integration
+    const useMc = document.getElementById('useMcData') && document.getElementById('useMcData').checked && window._lastSimData;
+    let portfolio = 0;
+    if (useMc) {
+      const mcData = window._lastSimData;
+      const mcStartAge = parseInt(document.getElementById('mcWithdrawalStartAge').value) || 55;
+      const yearIdx = age - mcStartAge; // years elapsed since MC withdrawal start age
+
+      // Only start withdrawals at or after the chosen start age
+      if (age >= mcStartAge) {
+        let portfolioValue = null;
+        if (mcData.isFixed) {
+          portfolioValue = mcData.scenarioPaths && mcData.scenarioPaths[0]
+            ? (mcData.scenarioPaths[0][yearIdx] !== undefined ? mcData.scenarioPaths[0][yearIdx] : null)
+            : null;
+        } else {
+          if (mcScenario === 'worst') {
+            const worstPath = mcData.scenarioPaths && mcData.scenarioPaths[0];
+            portfolioValue = worstPath && worstPath[yearIdx] !== undefined ? worstPath[yearIdx] : null;
+          } else {
+            const bands = mcData.bands;
+            if (bands) {
+              switch (mcScenario) {
+                case 'p10': portfolioValue = bands.p10[yearIdx] !== undefined ? bands.p10[yearIdx] : null; break;
+                case 'p90': portfolioValue = bands.p90[yearIdx] !== undefined ? bands.p90[yearIdx] : null; break;
+                default:    portfolioValue = bands.p50[yearIdx] !== undefined ? bands.p50[yearIdx] : null; break;
+              }
+            }
+          }
+        }
+        // Only pay withdrawal if the portfolio has value at this year
+        if (portfolioValue !== null && portfolioValue > 0) {
+          const withdrawalAmt = getMcWithdrawal(yearIdx);
+          portfolio = Math.min(withdrawalAmt, portfolioValue);
+        }
+      }
+    }
+    const totalAnnualWithPortfolio = totalAnnual + portfolio;
+    rows.push({ age, year, pension, rrq, psv, portfolio, totalAnnual: totalAnnualWithPortfolio, totalAnnualBase: totalAnnual, totalMonthly: totalAnnualWithPortfolio/12, pensionStart: pensionEnabled && age===pensionStartAge, rrqStart: rrqEnabled && age===rrqAge, psvStart: psvEnabled && age===psvAge });
+  }
+  return rows;
+}
+
+function retRender() {
+  const rows = getData();
+  if (!rows.length) return;
+
+  const useMc = document.getElementById('useMcData') && document.getElementById('useMcData').checked && window._lastSimData;
+  const peakRow = rows.reduce((a,b) => b.totalAnnual>a.totalAnnual?b:a);
+
+  // Stats cards row
+  const cPortfolio = !isDark ? '#059669' : '#10b981';
+  const statsRowEl = document.getElementById('retStatsRow');
+  if (statsRowEl) {
+    const pensionEnabled2 = document.getElementById('pensionEnabled') ? document.getElementById('pensionEnabled').checked : true;
+    const rrqEnabled2 = document.getElementById('rrqEnabled') ? document.getElementById('rrqEnabled').checked : true;
+    const psvEnabled2 = document.getElementById('psvEnabled') ? document.getElementById('psvEnabled').checked : true;
+    const pensionRow = rows.find(r => r.pensionStart);
+    const rrqRow = rows.find(r => r.rrqStart);
+    const psvRow = rows.find(r => r.psvStart);
+    const pensionLabel2 = retPensionMode==='rregop' ? 'RREGOP' : 'Pension';
+
+    const makeCard = (label, age, amount, year, color) => `
+      <div class="ret-stat-card" style="border-bottom:3px solid ${color};">
+        <div class="ret-stat-label">${label}</div>
+        <div style="display:flex; align-items:baseline; gap:8px; margin-bottom:2px;">
+          <div class="ret-stat-value" style="color:${color}; font-size:18px;">${age}</div>
+          ${amount ? `<div style="font-family:'DM Mono',monospace; font-size:11px; color:${color}; opacity:0.8;">${amount}</div>` : ''}
+        </div>
+        <div class="ret-stat-sub">${year}</div>
+      </div>`;
+
+    const fmtAge = (row, enabled) => enabled && row ? `${row.age} ans` : '<span style="opacity:0.4">—</span>';
+    const fmtAmt = (row, enabled, field) => enabled && row && row[field] > 0 ? retFmt(row[field]) + '/an' : '';
+    const fmtYear = (row, enabled) => enabled && row ? `${row.year}` : '';
+
+    let cards = '';
+    cards += makeCard(pensionLabel2, fmtAge(pensionRow, pensionEnabled2), fmtAmt(pensionRow, pensionEnabled2, 'pension'), fmtYear(pensionRow, pensionEnabled2), 'var(--pension)');
+    cards += makeCard('RRQ', fmtAge(rrqRow, rrqEnabled2), fmtAmt(rrqRow, rrqEnabled2, 'rrq'), fmtYear(rrqRow, rrqEnabled2), 'var(--rrq)');
+    cards += makeCard('PSV', fmtAge(psvRow, psvEnabled2), fmtAmt(psvRow, psvEnabled2, 'psv'), fmtYear(psvRow, psvEnabled2), 'var(--psv)');
+
+    if (useMc && window._lastSimData) {
+      const mcData = window._lastSimData;
+      const mcStartAge = parseInt(document.getElementById('mcWithdrawalStartAge').value) || 55;
+      const endAgeVal = parseInt(document.getElementById('endAge').value) || 95;
+      const finalYearIdx = endAgeVal - mcStartAge;
+      let finalBalance = null;
+      if (mcData.isFixed) {
+        const path = mcData.scenarioPaths && mcData.scenarioPaths[0];
+        finalBalance = path && path[finalYearIdx] !== undefined ? path[finalYearIdx] : null;
+      } else {
+        if (mcScenario === 'worst') {
+          const path = mcData.scenarioPaths && mcData.scenarioPaths[0];
+          finalBalance = path && path[finalYearIdx] !== undefined ? path[finalYearIdx] : null;
+        } else {
+          const bands = mcData.bands;
+          if (bands) {
+            switch (mcScenario) {
+              case 'p10': finalBalance = bands.p10[finalYearIdx] !== undefined ? bands.p10[finalYearIdx] : null; break;
+              case 'p90': finalBalance = bands.p90[finalYearIdx] !== undefined ? bands.p90[finalYearIdx] : null; break;
+              default:    finalBalance = bands.p50[finalYearIdx] !== undefined ? bands.p50[finalYearIdx] : null; break;
+            }
+          }
+        }
+      }
+      const isExhausted = finalBalance !== null && finalBalance <= 0;
+      const balFmt = finalBalance === null ? '—' : isExhausted ? 'Épuisé' : retFmt(finalBalance);
+      const balColor = isExhausted ? 'var(--red)' : 'var(--green)';
+      const scenLabel = mcScenario==='worst' ? 'Pire scénario' : mcScenario==='p10' ? 'P10' : mcScenario==='p90' ? 'P90' : mcScenario==='fixed' ? 'Taux fixe' : 'P50 médiane';
+      cards += makeCard(`Portefeuille à ${endAgeVal} ans`, `<span style="color:${balColor}">${balFmt}</span>`, '', scenLabel, cPortfolio);
+    } else {
+      cards += makeCard('Portefeuille', '<span style="opacity:0.4">—</span>', '', 'Simulateur non lié', cPortfolio);
+    }
+
+    statsRowEl.style.display = '';
+    statsRowEl.innerHTML = cards;
+  }
+  const pensionLabel = retPensionMode==='rregop' ? 'RREGOP' : 'Pension';
+  const divisor = retAmountMode==='mensuel' ? 12 : 1;
+  const totalLabel = retAmountMode==='mensuel' ? 'Total mensuel' : 'Total annuel';
+  document.getElementById('thPension').textContent = pensionLabel;
+  document.getElementById('thTotal').textContent = totalLabel;
+
+  // Show/hide and label portfolio column header
+  const thPortfolio = document.getElementById('thPortfolio');
+  if (thPortfolio) {
+    thPortfolio.style.display = useMc ? '' : 'none';
+    thPortfolio.textContent = 'Retraits';
+  }
+
+  document.getElementById('legend').innerHTML = `
+    <div class="ret-legend-item"><div class="ret-legend-dot" style="background:var(--pension)"></div>${pensionLabel}</div>
+    <div class="ret-legend-item"><div class="ret-legend-dot" style="background:var(--rrq)"></div>RRQ</div>
+    <div class="ret-legend-item"><div class="ret-legend-dot" style="background:var(--psv)"></div>PSV</div>
+    ${useMc ? `<div class="ret-legend-item"><div class="ret-legend-dot" style="background:${cPortfolio}"></div>Portefeuille</div>` : ''}
+    <div class="ret-legend-item"><div class="ret-legend-dot" style="background:var(--total)"></div>Total</div>`;
+
+  const labels = rows.map(r => r.age+' ans');
+  const pensionData = rows.map(r => r.pension/divisor);
+  const rrqData = rows.map(r => r.rrq/divisor);
+  const psvData = rows.map(r => r.psv/divisor);
+  const portfolioData = rows.map(r => (r.portfolio||0)/divisor);
+  const totalData = rows.map(r => r.totalAnnual/divisor);
+
+  if (window._retChartInstance) window._retChartInstance.destroy();
+
+  const ctx = document.getElementById('chart').getContext('2d');
+  const baseDataset = (label, data, color) => ({ label, data, backgroundColor:color+'cc', borderColor:color, borderWidth:1, fill:false, tension:0.4, pointRadius:0, pointHoverRadius:5 });
+
+  const cPension = !isDark ? '#d97706' : '#f59e0b';
+  const cRRQ = !isDark ? '#2563eb' : '#3b82f6';
+  const cPSV = !isDark ? '#dc2626' : '#ef4444';
+  const cTotal = !isDark ? '#7c3aed' : '#a78bfa';
+  const cGrid = !isDark ? '#d1dce8' : '#1e2d45';
+  const cTick = !isDark ? '#64748b' : '#475569';
+  const cTTbg = !isDark ? '#ffffff' : '#111827';
+  const cTTbord = !isDark ? '#d1dce8' : '#1e2d45';
+  const cTTtitle = !isDark ? '#0f172a' : '#e2e8f0';
+  const cTTbody = !isDark ? '#64748b' : '#94a3b8';
+
+  const datasets = [
+    baseDataset(pensionLabel, pensionData, cPension),
+    baseDataset('RRQ', rrqData, cRRQ),
+    baseDataset('PSV', psvData, cPSV),
+  ];
+
+  if (useMc) {
+    datasets.push(baseDataset('Portefeuille', portfolioData, cPortfolio));
+  }
+
+  datasets.push({ label:'Total', data:totalData, backgroundColor:'transparent', borderColor:cTotal, borderWidth:2, borderDash:[5,3], type:'line', fill:false, tension:0.4, pointRadius:2, pointHoverRadius:5, yAxisID:'y' });
+
+  window._retChartInstance = new Chart(ctx, {
+    type:'bar',
+    data: { labels, datasets },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      interaction:{ mode:'index', intersect:false },
+      stacked:true,
+      plugins: {
+        legend:{ display:false },
+        tooltip: { backgroundColor:cTTbg, borderColor:cTTbord, borderWidth:1, titleColor:cTTtitle, bodyColor:cTTbody, callbacks:{ label:ctx => ` ${ctx.dataset.label}: ${retFmt(ctx.raw)}` } }
+      },
+      scales: {
+        x:{ stacked:true, grid:{color:cGrid}, ticks:{color:cTick,font:{family:'DM Mono',size:11},maxTicksLimit:15} },
+        y:{ stacked:true, grid:{color:cGrid}, ticks:{color:cTick,font:{family:'DM Mono',size:11},callback:v=>retFmtK(v)+' $'} }
+      }
+    }
+  });
+
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = rows.map(r => {
+    const badges = [
+      r.pensionStart ? `<span class="age-badge start" style="background:color-mix(in srgb, var(--pension) 35%, transparent);color:var(--pension)">▶ ${pensionLabel}</span>` : '',
+      r.rrqStart ? '<span class="age-badge start" style="background:color-mix(in srgb, var(--rrq) 15%, transparent);color:var(--rrq)">▶ RRQ</span>' : '',
+      r.psvStart ? '<span class="age-badge start" style="background:color-mix(in srgb, var(--psv) 15%, transparent);color:var(--psv)">▶ PSV</span>' : '',
+    ].filter(Boolean).join(' ');
+    const portfolioCell = useMc
+      ? `<td class="portfolio-val">${r.portfolio>0?retFmt(r.portfolio/divisor):'—'}</td>`
+      : '';
+    return `<tr>
+      <td><strong>${r.age}</strong> ${badges}</td>
+      <td>${r.year}</td>
+      <td class="pension-val">${r.pension>0?retFmt(r.pension/divisor):'—'}</td>
+      <td class="rrq-val">${r.rrq>0?retFmt(r.rrq/divisor):'—'}</td>
+      <td class="psv-val">${r.psv>0?retFmt(r.psv/divisor):'—'}</td>
+      ${portfolioCell}
+      <td class="total-val">${retFmt(r.totalAnnual/divisor)}</td>
+    </tr>`;
+  }).join('');
+}
+
+// Listen to retraite inputs
+document.querySelectorAll('#page-retraite input, #page-retraite select').forEach(el => {
+  el.addEventListener('input', retRender);
+  el.addEventListener('change', retRender);
+});
+
+document.getElementById('pensionSimpleIndexed').addEventListener('change', function() {
+  document.getElementById('pensionSimpleIndexLabel').style.display = this.checked ? '' : 'none';
+  retRender();
+});
+
+// Init
+const _startAge = parseInt(document.getElementById('startAgeSimu').value) || 55;
+paliers = [
+  { amount: 30000, fromAge: _startAge }
+];
+renderPaliers();
+retRender();
+
+// ===================== DONNÉES HISTORIQUES TABLE =====================
+(function buildHistTable() {
+  const SP500_START = 1928;
+  const TSX_START   = 1956;
+  const END_YEAR    = 2024;
+
+  // Re-read from the already-defined arrays
+  const sp   = HIST_SP500;
+  const tsx  = HIST_TSX;
+  const bond = HIST_BONDS;
+  const xeqt = HIST_XEQT;
+  const xgro = HIST_XGRO;
+  const xbal = HIST_XBAL;
+  const xcns = HIST_XCNS;
+  const XEQT_START = 1988;
+
+  const tbody = document.getElementById('histDataBody');
+  if (!tbody) return;
+
+  const fmtR = v => {
+    if (v === null) return '<span style="color:var(--subtle)">—</span>';
+    const pct = (v * 100).toFixed(2);
+    const color = v > 0 ? 'var(--green)' : v < 0 ? 'var(--red)' : 'var(--muted)';
+    return `<span style="color:${color}">${v > 0 ? '+' : ''}${pct}%</span>`;
+  };
+
+  let rows = '';
+  for (let year = END_YEAR; year >= SP500_START; year--) {
+    const spIdx   = year - SP500_START;
+    const tsxIdx  = year - TSX_START;
+    const bondIdx = year - SP500_START;
+    const xeqtIdx = year - XEQT_START;
+
+    const spVal   = spIdx   >= 0 && spIdx   < sp.length   ? sp[spIdx]   : null;
+    const tsxVal  = tsxIdx  >= 0 && tsxIdx  < tsx.length  ? tsx[tsxIdx] : null;
+    const bondVal = bondIdx >= 0 && bondIdx < bond.length ? bond[bondIdx] : null;
+    const xeqtVal = xeqtIdx >= 0 && xeqtIdx < xeqt.length ? xeqt[xeqtIdx] : null;
+    const xgroVal = xeqtIdx >= 0 && xeqtIdx < xgro.length ? xgro[xeqtIdx] : null;
+    const xbalVal = xeqtIdx >= 0 && xeqtIdx < xbal.length ? xbal[xeqtIdx] : null;
+    const xcnsVal = xeqtIdx >= 0 && xeqtIdx < xcns.length ? xcns[xeqtIdx] : null;
+    const p6040   = spVal !== null && bondVal !== null ? 0.6*spVal + 0.4*bondVal : null;
+    const p8020   = spVal !== null && bondVal !== null ? 0.8*spVal + 0.2*bondVal : null;
+
+    rows += `<tr>
+      <td style="font-weight:600;">${year}</td>
+      <td>${fmtR(spVal)}</td>
+      <td>${fmtR(tsxVal)}</td>
+      <td>${fmtR(bondVal)}</td>
+      <td>${fmtR(p6040)}</td>
+      <td>${fmtR(p8020)}</td>
+      <td>${fmtR(xeqtVal)}</td>
+      <td>${fmtR(xgroVal)}</td>
+      <td>${fmtR(xbalVal)}</td>
+      <td>${fmtR(xcnsVal)}</td>
+    </tr>`;
+  }
+  tbody.innerHTML = rows;
+})();
+</script>
+</body>
+</html>
